@@ -37,11 +37,16 @@ export function Projects() {
   const portal = React.useRef<HTMLDivElement>(null);
   const [open, setOpen] = React.useState<number | null>(null);
   const [edges, setEdges] = React.useState({ start: true, end: false });
+  // Custom scrollbar: how much of the row is visible (size) and how far it has scrolled (progress), both 0 to 1.
+  const [bar, setBar] = React.useState({ size: 1, progress: 0 });
+  const [dragging, setDragging] = React.useState(false);
 
   const updateEdges = React.useCallback(() => {
     const el = track.current;
     if (!el) return;
     setEdges({ start: el.scrollLeft < 8, end: el.scrollLeft + el.clientWidth > el.scrollWidth - 8 });
+    const room = el.scrollWidth - el.clientWidth;
+    setBar({ size: Math.min(1, el.clientWidth / el.scrollWidth), progress: room > 0 ? Math.min(1, Math.max(0, el.scrollLeft / room)) : 0 });
   }, []);
 
   React.useEffect(() => {
@@ -76,9 +81,10 @@ export function Projects() {
 
         <ul
           ref={track}
+          id="a1z-project-track"
           onScroll={updateEdges}
           aria-label="Project photos"
-          className="mt-10 flex snap-x snap-mandatory gap-4 overflow-x-auto scroll-smooth pb-4 [scrollbar-width:thin] motion-reduce:scroll-auto"
+          className={`mt-10 flex gap-4 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden ${dragging ? "" : "snap-x snap-mandatory scroll-smooth motion-reduce:scroll-auto"}`}
         >
           {projects.map((project, index) => (
             <li key={project.src} className="w-[78%] shrink-0 snap-start sm:w-[46%] lg:w-[31.5%]">
@@ -108,6 +114,7 @@ export function Projects() {
             </li>
           ))}
         </ul>
+        <ScrollBar target={track} size={bar.size} progress={bar.progress} onDrag={setDragging} onStep={slide} />
       </div>
 
       {/* The lightbox renders inside this section so it keeps the A1Z fonts and theme. */}
@@ -178,5 +185,78 @@ function LightboxButton({ label, side, onClick, children }: { label: string; sid
     >
       {children}
     </button>
+  );
+}
+
+/**
+ * A fully custom horizontal scrollbar for the project row: a thin rounded track with a red rounded handle and no
+ * end arrows. Drag the handle, click the track to jump, or focus the handle and use the arrow, Home and End keys.
+ * The browser's own scrollbar is hidden; touch swiping and trackpads still scroll the row as normal.
+ */
+function ScrollBar({ target, size, progress, onDrag, onStep }: {
+  target: React.RefObject<HTMLUListElement | null>;
+  size: number;
+  progress: number;
+  onDrag: (dragging: boolean) => void;
+  onStep: (direction: 1 | -1) => void;
+}) {
+  const rail = React.useRef<HTMLDivElement>(null);
+  const drag = React.useRef<{ x: number; left: number } | null>(null);
+  if (size >= 0.999) return null;
+
+  const moveTo = (left: number, smooth = false) => target.current?.scrollTo({ left, behavior: smooth ? "smooth" : "instant" });
+
+  return (
+    <div
+      ref={rail}
+      className="group relative mt-6 h-5 cursor-pointer touch-none select-none"
+      onPointerDown={(event) => {
+        // Clicking the track (not the handle) jumps so the handle centers on the click.
+        const el = target.current, box = rail.current?.getBoundingClientRect();
+        if (!el || !box || event.target !== event.currentTarget) return;
+        const fraction = (event.clientX - box.left) / box.width - size / 2;
+        moveTo((fraction / (1 - size)) * (el.scrollWidth - el.clientWidth), true);
+      }}
+    >
+      <div aria-hidden className="pointer-events-none absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--a1z-line)]" />
+      <div
+        role="scrollbar"
+        aria-controls="a1z-project-track"
+        aria-label="Scroll the project photos"
+        aria-orientation="horizontal"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress * 100)}
+        tabIndex={0}
+        className="absolute top-1/2 h-1.5 -translate-y-1/2 cursor-grab rounded-full bg-[var(--a1z-accent)] transition-[height] duration-150 hover:h-2.5 active:cursor-grabbing active:h-2.5 group-hover:h-2.5 focus-visible:h-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--a1z-accent)] focus-visible:ring-offset-4 focus-visible:ring-offset-[var(--a1z-bg)]"
+        style={{ width: `${size * 100}%`, left: `${(1 - size) * progress * 100}%` }}
+        onPointerDown={(event) => {
+          const el = target.current;
+          if (!el) return;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          drag.current = { x: event.clientX, left: el.scrollLeft };
+          onDrag(true);
+        }}
+        onPointerMove={(event) => {
+          const el = target.current, box = rail.current?.getBoundingClientRect();
+          if (!drag.current || !el || !box) return;
+          // Moving the handle by the whole free track scrolls the row from start to end.
+          const ratio = (el.scrollWidth - el.clientWidth) / (box.width * (1 - size));
+          moveTo(drag.current.left + (event.clientX - drag.current.x) * ratio);
+        }}
+        onPointerUp={() => { drag.current = null; onDrag(false); }}
+        onPointerCancel={() => { drag.current = null; onDrag(false); }}
+        onKeyDown={(event) => {
+          const el = target.current;
+          if (!el) return;
+          if (event.key === "ArrowRight") onStep(1);
+          else if (event.key === "ArrowLeft") onStep(-1);
+          else if (event.key === "Home") moveTo(0, true);
+          else if (event.key === "End") moveTo(el.scrollWidth, true);
+          else return;
+          event.preventDefault();
+        }}
+      />
+    </div>
   );
 }
