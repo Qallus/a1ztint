@@ -12,7 +12,7 @@ export const locations = [
     hours: '[HOURS]',
   },
   {
-    id: 'queen-creek', name: 'Queen Creek', status: 'opening-soon', statusLabel: 'Coming soon',
+    id: 'queen-creek', name: 'Queen Creek', status: 'opening-soon', statusLabel: 'Opens Jan. 1, 2027',
     address: {street: '18704 E Marketplace Dr, Suite 101', city: 'Queen Creek', region: 'AZ', postalCode: '85142', country: 'US'},
     hours: '[HOURS]',
   },

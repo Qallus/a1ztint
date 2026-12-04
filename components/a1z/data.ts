@@ -58,7 +58,7 @@ export const cta = {
 };
 
 export const announcement = {
-  text: "Now opening in Queen Creek",
+  text: "Queen Creek opens Friday, Jan. 1, 2027",
   href: "/#locations",
 };
 
@@ -111,14 +111,14 @@ export const why = [
   { title: "XPEL Certified", body: "Certified installer of XPEL window film." },
   { title: "5-Star Rated", body: "Rated 5.0 by 78 customers on Google." },
   { title: "Professional Install", body: "Careful prep and clean edges on every window." },
-  { title: "Local East Valley Shop", body: "Shops in Mesa and, soon, Queen Creek." },
+  { title: "Local East Valley Shop", body: "Shops in Mesa and, from Jan. 1, 2027, Queen Creek." },
 ];
 
 const mapEmbedUrl = (shop: BusinessLocation) => `https://www.google.com/maps?q=${encodeURIComponent(addressLine(shop))}&output=embed`;
 
 const shopImages = {
-  mesa: { src: "/a1z/location-mesa.svg", alt: "Placeholder: A1Z Tint Mesa shop front on Baseline Road" },
-  "queen-creek": { src: "/a1z/location-queen-creek.svg", alt: "Placeholder: new A1Z Tint Queen Creek location on Marketplace Drive" },
+  mesa: { src: "/a1z/location-mesa.jpg", alt: "A1Z Tint Mesa shop: a tan building with a red tile awning and an open service bay" },
+  "queen-creek": { src: "/a1z/location-queen-creek.jpg", alt: "A1Z Tint Queen Creek shop: a white building with an open service bay and visitor parking" },
 };
 
 export const locations = shops.map((shop) => ({

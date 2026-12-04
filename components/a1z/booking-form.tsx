@@ -283,7 +283,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
             <legend className="sr-only">Location</legend>
             <RadioGroup name="location" value={location} onValueChange={(value) => { setLocation(value); setTime(""); }} className="sm:grid-cols-2">
               {locations.map((shop) => (
-                <RadioCard key={shop.id} id={`book-location-${shop.id}`} value={shop.name} title={shop.name} note={`${shop.street}, ${shop.cityLine}. ${shop.statusTone === "soon" ? "Opening soon. We'll confirm when it can take your appointment." : `${shop.status}.`}`} />
+                <RadioCard key={shop.id} id={`book-location-${shop.id}`} value={shop.name} title={shop.name} note={`${shop.street}, ${shop.cityLine}. ${shop.statusTone === "soon" ? "Opens Friday, January 1, 2027. We'll confirm your appointment." : `${shop.status}.`}`} />
               ))}
             </RadioGroup>
           </fieldset>

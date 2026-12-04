@@ -13,7 +13,7 @@ export function Locations() {
           id="a1z-locations-title"
           eyebrow="Two East Valley locations"
           title="Mesa and Queen Creek"
-          intro="Our Mesa shop is open now, and our second location in Queen Creek is opening soon."
+          intro="Our Mesa shop is open now. Our second shop, in Queen Creek, opens Friday, January 1, 2027."
         />
         <div className="mt-10 grid gap-6 md:grid-cols-2">
           {locations.map((location) => (

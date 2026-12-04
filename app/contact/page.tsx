@@ -5,7 +5,7 @@ import { contact, locations } from "@/components/a1z/data";
 import { PageHero, PageShell } from "@/components/a1z/page-shell";
 import { PlaceholderText } from "@/components/a1z/placeholder-text";
 
-export const metadata = { title: "Contact | A1Z Tint", description: "Call, text or message A1Z Tint. Locations in Mesa and, soon, Queen Creek.", alternates: { canonical: "/contact" } };
+export const metadata = { title: "Contact | A1Z Tint", description: "Call, text or message A1Z Tint. Shops in Mesa and, from Jan. 1, 2027, Queen Creek.", alternates: { canonical: "/contact" } };
 
 export default function Page() {
   return (
