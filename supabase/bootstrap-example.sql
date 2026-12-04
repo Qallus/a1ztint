@@ -1,0 +1,13 @@
+-- A1Z Tint: make the first dashboard admin. Run once, by hand, in the A1Z Supabase SQL editor,
+-- after all 12 files in supabase/migrations have run.
+--
+-- Before you run it:
+-- 1. In Supabase, go to Authentication > Users and add the admin's user with their email. Copy the user's UID.
+-- 2. Pick an organization ID: any new UUID. In the SQL editor, `select gen_random_uuid();` makes one.
+--    Use the same UUID for LFX_OPERATIONS_ORG_ID in the app's settings. Keep it; every record uses it.
+-- 3. Replace the three placeholders below, remove the leading "-- " from the insert lines, and run it.
+--
+-- The dashboard creates its own data record the first time an admin opens it. No other rows are needed.
+
+-- insert into public.lfx_ops_members (org_id, user_id, display_name, email, role)
+-- values ('[ORG_UUID]', '[AUTH_USER_UID]', '[ADMIN NAME]', '[ADMIN EMAIL]', 'admin');

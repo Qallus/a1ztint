@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {createRequire} from 'node:module';
+import {pathToFileURL} from 'node:url';
+import ts from 'typescript';
+const require=createRequire(import.meta.url);
+async function source(file){let code=ts.transpileModule(readFileSync(new URL(file,import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;code=code.replaceAll('sanitize-html',pathToFileURL(require.resolve('sanitize-html')).href).replaceAll('@/lib/operations/engine.mjs',new URL('../lib/operations/engine.mjs',import.meta.url).href);return import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));}
+const {mutateBlog,published,cleanHtml}=await source('../lib/blog/model.ts');
+const {estimate}=await source('../lib/studio/estimate.ts');
+const draft={revision:0,content_type:'blog_post',title:'Materials',slug:'materials',status:'draft',content:'<p>Safe story</p>'};
+test('publication states, scheduling and deleted posts stay out of the public archive',()=>{let {state,item}=mutateBlog({revision:0,items:[]},'POST',draft);assert.equal(published(state.items).length,0);({state,item}=mutateBlog(state,'PATCH',{...item,status:'published',revision:1}));assert.equal(published(state.items).length,1);({state,item}=mutateBlog(state,'PATCH',{...item,status:'archived',revision:2}));assert.equal(published(state.items).length,0);({state,item}=mutateBlog(state,'PATCH',{...item,status:'scheduled',published_at:'2099-01-01T12:00:00Z',revision:3}));assert.equal(published(state.items).length,0);assert.equal(published(state.items,Date.parse('2099-01-02')).length,1);assert.equal(mutateBlog(state,'DELETE',{id:item.id,revision:4}).state.items.length,0);});
+test('blog refuses stale saves, duplicate slugs and missing schedule dates',()=>{const {state}=mutateBlog({revision:0,items:[]},'POST',draft);assert.throws(()=>mutateBlog(state,'POST',draft),/Another editor/);assert.throws(()=>mutateBlog(state,'POST',{...draft,revision:1}),/already in use/);assert.throws(()=>mutateBlog(state,'POST',{...draft,slug:'second',status:'scheduled',revision:1}),/publication date/);});
+test('blog strips executable HTML, handlers and unsafe URLs',()=>{const html=cleanHtml('<script>alert(1)</script><img src="javascript:alert(1)" onerror="alert(1)"><a href="javascript:alert(1)">x</a><iframe src="https://evil.example"></iframe><p>Safe</p>');assert.doesNotMatch(html,/script|onerror|iframe|javascript:/);assert.match(html,/<p>Safe<\/p>/);});
+test('estimates deduct openings, add waste only to materials and reject negative areas',()=>{assert.deepEqual(estimate([{name:'Wall',width:20,height:10,openings:20}],10,5,3),{area:180,orderArea:198.00000000000003,materialCost:990.0000000000001,installationCost:540,total:1530});assert.equal(estimate([{name:'Wall',width:2,height:2,openings:100}],10,5,3).total,0);assert.equal(estimate([{name:'Wall',width:NaN,height:10,openings:0}],10,5,3).total,0);});
+
+const {mutateNotice,activeNotices}=await source('../lib/topbar/model.ts');
+test('top bar scheduling observes Phoenix boundaries and priority, excludes drafts and archives',()=>{const {state,item}=mutateNotice({revision:0,items:[]},'POST',{revision:0,title:'Sample',message:'Hello',status:'published',start:'2026-09-11T09:00',end:'2026-09-11T10:00',priority:2});assert.equal(activeNotices(state.items,Date.parse('2026-09-11T15:59Z')).length,0);assert.equal(activeNotices(state.items,Date.parse('2026-09-11T16:00Z')).length,1);assert.equal(activeNotices(state.items,Date.parse('2026-09-11T17:00Z')).length,0);assert.equal(activeNotices([{...item,status:'draft'},{...item,status:'archived'}]).length,0);assert.equal(activeNotices([{...item,id:'a',start:'',end:'',priority:1},{...item,id:'b',start:'',end:'',priority:5}])[0].id,'b');});
+test('top bar rejects unsafe links, reversed schedules and stale revisions',()=>{const body={revision:0,title:'Notice',message:'Hello',status:'published'};for(const link of ['javascript:alert(1)','//evil.test','/\n/evil.test','https://user:password@example.test'])assert.throws(()=>mutateNotice({revision:0,items:[]},'POST',{...body,link}));assert.throws(()=>mutateNotice({revision:0,items:[]},'POST',{...body,start:'2026-09-12',end:'2026-09-11'}));const {state}=mutateNotice({revision:0,items:[]},'POST',body);assert.throws(()=>mutateNotice(state,'POST',body),/Another editor/);});
+
+test('email templates preserve source and subject, reject stale saves, and never publish as articles',()=>{
+ const original=mutateBlog({revision:0,items:[]},'POST',{revision:0,content_type:'email_template',title:'Journal email',subject:'A new wall',preheader:'Explore finishes',source_id:'source-article',status:'published',content:'<p>Story <a href="https://layeredfx.com/book">Book</a></p>'});
+ assert.equal(original.item.subject,'A new wall');assert.equal(original.item.source_id,'source-article');assert.equal(published(original.state.items).length,0);
+ const changed=mutateBlog(original.state,'PATCH',{...original.item,subject:'Updated subject',revision:1});assert.equal(changed.item.subject,'Updated subject');assert.equal(changed.item.source_id,'source-article');
+ assert.throws(()=>mutateBlog(changed.state,'PATCH',{...original.item,revision:1}),/Another editor/);
+ assert.throws(()=>mutateBlog(changed.state,'PATCH',{...changed.item,content_type:'blog_post',revision:2}),/Content type/);
+});

@@ -1,0 +1,39 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root {
+  /* A1Z Tint palette (docs/BRAND_COLORS.md). Use these tokens; do not introduce other hex values. */
+  --lfx-ink-950: #0b0c0e;
+  --lfx-ink-900: #15171b;
+  --lfx-ink-800: #1d2026;
+  --lfx-ink-700: #2a2e36;
+  --lfx-ink-600: #4f5662;
+  --lfx-ink-400: #a3a9b5;
+  --lfx-ink-200: #d8dce2;
+  --lfx-ink-100: #eef0f3;
+  --lfx-ink-50: #f5f6f8;
+  --lfx-paper: #FFFFFF;
+  --lfx-volt-800: #d00000;
+  --lfx-volt-700: #e00000;
+  --lfx-volt-600: #ff3333;
+  --lfx-volt-500: #ff0000;
+  --lfx-volt-300: #ff9999;
+  --lfx-volt-100: #ffe5e5;
+  --lfx-ember: #FF6B2C;
+  --lfx-success: #1F9D64;
+  --lfx-warning: #E0A415;
+  --lfx-danger: #D63B30;
+  --lfx-info: #2E7CC4;
+
+  /* Primary actions: volt-500 fill with ink-900 text, volt-600 on hover (§8). HSL components for hsl(var(...)). */
+  --brand-primary: 0 100% 50%;
+  --brand-primary-foreground: 220 12% 5%;
+  --brand-primary-hover: #ff3333;
+  --brand-primary-hover-foreground: #15171b;
+  --primary: var(--brand-primary);
+  --primary-foreground: var(--brand-primary-foreground);
+}
+html { scroll-behavior: smooth; }
+body { margin: 0; background: #f5f6f8; }
+* { box-sizing: border-box; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }

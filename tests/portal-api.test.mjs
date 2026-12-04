@@ -1,0 +1,22 @@
+import test from 'node:test';import assert from 'node:assert/strict';import ts from 'typescript';import {readFileSync} from 'node:fs';
+const url=s=>`data:text/javascript;base64,${Buffer.from(s).toString('base64')}`;
+const engine=new URL('../lib/operations/engine.mjs',import.meta.url).href,model=new URL('../lib/portal/model.ts',import.meta.url).href;
+const boundary=url(`import {OperationError} from '${engine}';import {initialPortal} from '${model}';export const fixture={signedIn:true,saved:[],removed:[],account:null};export function portalClient(){return{storage:{from:()=>({remove:async paths=>{fixture.removed.push(...paths);return{};}})}};}export async function currentPortal(){if(!fixture.signedIn)throw new OperationError('Sign in required',401);if(fixture.account)return structuredClone(fixture.account);return{user_id:'account-a',org_id:'org-a',email:'a@example.test',kind:'residential',status:'active',revision:0,state:initialPortal('A')};}export async function savePortal(next){fixture.saved.push(next);}export function checkOrigin(request){if(request.headers.get('origin')!=='https://layeredfx.com')throw new OperationError('Origin denied',403);}export function errorResponse(e){return Response.json({message:e.message},{status:e.status||500});}`);
+const{fixture}=await import(boundary);let code=ts.transpileModule(readFileSync(new URL('../app/api/portal/route.ts',import.meta.url),'utf8'),{compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022}}).outputText;
+code=code.replaceAll('@/lib/portal/server',boundary).replaceAll('@/lib/operations/server',boundary).replaceAll('@/lib/operations/engine.mjs',engine).replaceAll('@/lib/operations/security.mjs',new URL('../lib/operations/security.mjs',import.meta.url).href).replaceAll('@/lib/portal/model',model);const api=await import(url(code));
+const command={type:'item',kind:'message',title:'Hello',body:'My project'};
+const post=(body,origin='https://layeredfx.com')=>api.POST(new Request('https://layeredfx.com/api/portal',{method:'POST',headers:{origin},body:JSON.stringify(body)}));
+test.beforeEach(()=>Object.assign(fixture,{signedIn:true,saved:[],removed:[],account:null}));
+test('portal reads and writes require verified account',async()=>{fixture.signedIn=false;assert.equal((await api.GET()).status,401);assert.equal((await post({revision:0,command})).status,401);assert.equal(fixture.saved.length,0);});
+test('portal denies cross-origin writes and stale revisions',async()=>{assert.equal((await post({revision:0,command},'https://evil.example')).status,403);assert.equal((await post({revision:2,command})).status,409);assert.equal(fixture.saved.length,0);});
+test('portal ignores injected account identifiers and saves authenticated account only',async()=>{const res=await post({revision:0,command,userId:'victim',org_id:'other'});assert.equal(res.status,200);assert.equal(fixture.saved[0].user_id,'account-a');assert.equal(fixture.saved[0].org_id,'org-a');});
+test('portal bounds write bodies before applying any command',async()=>{assert.equal((await post({revision:0,command:{...command,body:'x'.repeat(17000)}})).status,413);assert.equal(fixture.saved.length,0);});
+test('removing an uploaded profile photo deletes the old file; links leave storage alone',async()=>{
+ const{initialPortal}=await import(model);const state=initialPortal('A');state.profile.photo={kind:'file',id:'p1',path:'org-a/account-a/profile/photo-p1',type:'image/png',size:10};
+ fixture.account={user_id:'account-a',org_id:'org-a',email:'a@example.test',kind:'residential',status:'active',revision:0,state};
+ assert.equal((await post({revision:0,command:{type:'profile-image',slot:'photo',url:'https://example.com/me.png'}})).status,200);
+ assert.deepEqual(fixture.removed,['org-a/account-a/profile/photo-p1']);
+ fixture.removed=[];fixture.account={...fixture.account,state:fixture.saved[0].state};
+ assert.equal((await post({revision:0,command:{type:'profile-image',slot:'photo',remove:true}})).status,200);
+ assert.deepEqual(fixture.removed,[],'nothing to delete for a link');
+});
