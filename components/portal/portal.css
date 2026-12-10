@@ -270,3 +270,9 @@ body:has(.portal.dark){--field-bg:#15171b;--field-ink:#eef1f5;--field-line:#4f56
 .portal .lfx-button-outline:hover:not(:disabled){background:var(--portal-bg);border-color:var(--portal-muted)}
 .portal .lfx-button-ghost{background:transparent;color:var(--portal-muted)}
 .portal .lfx-button-ghost:hover:not(:disabled){background:var(--portal-card);color:inherit}
+
+/* Sign-in story column: the first hero video, slightly blurred, under a dark gradient that lets more of it show toward the bottom right. */
+.portal-story-media{position:absolute;inset:0;z-index:0;overflow:hidden;background:#0b0c0e}
+.portal-story-media video,.portal-story-media img{position:absolute;inset:-24px;width:calc(100% + 48px);height:calc(100% + 48px);max-width:none;max-height:none;object-fit:cover;filter:blur(5px) saturate(.9)}
+.portal-story-overlay{position:absolute;inset:0;background:linear-gradient(135deg,rgba(11,12,14,.92) 0%,rgba(11,12,14,.78) 40%,rgba(11,12,14,.5) 100%)}
+.portal-auth-story>*:not(.portal-story-media){position:relative;z-index:1}

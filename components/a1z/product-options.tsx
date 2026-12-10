@@ -150,6 +150,8 @@ const rowValid = (row: PaneRow) =>
   Number.isInteger(Number(row.count)) && Number(row.count) >= 1 && Number(row.count) <= PANE_LIMITS.count;
 export const paneProblem = (rows: PaneRow[]) =>
   !rows.length ? "Add at least one window, or choose to have us measure." : rows.some((row) => !rowValid(row)) ? `Enter a width and height (inches, up to ${PANE_LIMITS.inches}) and how many for each window.` : "";
+/** Rows with a full width, height and count. Half-filled rows are left out rather than blocking the form. */
+export const filledPanes = (rows: PaneRow[]) => rows.filter(rowValid);
 export const panesForUpload = (rows: PaneRow[]) => rows.map((row) => ({ width: inches(row.width), height: inches(row.height), count: Number(row.count), access: row.access }));
 
 /** Window list for homes and businesses. */

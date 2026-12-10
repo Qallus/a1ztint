@@ -18,6 +18,20 @@ const COPY:Record<AuthMode,{kicker:string;title:string;intro:string}>={
 const DONE_TITLE:Record<AuthMode,string>={login:'',register:'Check your email.',forgot:'Check your inbox.',reset:'Password updated.'};
 const ACCOUNT_TYPES:Record<AccountType,{label:string;hint:string}>={residential:{label:'Personal',hint:'Your vehicle or home'},commercial:{label:'Business',hint:'Fleet, office or storefront'},contractor:{label:'Contractor or dealer',hint:'Partner · reviewed by our team'},affiliate:{label:'Referral partner',hint:'Partner · reviewed by our team'},vendor:{label:'Supplier',hint:'Partner · reviewed by our team'}};
 
+/** The first homepage hero video behind the sign-in story, slightly blurred under a dark gradient.
+ * With "reduce motion" on, only its still poster shows. */
+function StoryVideo(){
+ const [still,setStill]=useState(false);
+ useEffect(()=>{const query=window.matchMedia('(prefers-reduced-motion: reduce)');const update=()=>setStill(query.matches);update();query.addEventListener('change',update);return()=>query.removeEventListener('change',update);},[]);
+ return <div className="portal-story-media" aria-hidden>
+  {still
+   // eslint-disable-next-line @next/next/no-img-element -- decorative full-bleed still
+   ?<img src="/a1z/hero/ppf-poster.jpg" alt=""/>
+   :<video src="/a1z/hero/ppf.mp4" poster="/a1z/hero/ppf-poster.jpg" autoPlay muted loop playsInline preload="metadata"/>}
+  <span className="portal-story-overlay"/>
+ </div>;
+}
+
 export function PortalAuth({mode='login',register=false,demo=false}:{mode?:AuthMode;register?:boolean;demo?:boolean}){
  const view:AuthMode=register?'register':mode;
  const[show,setShow]=useState(false),[kind,setKind]=useState<AccountType|''>(''),[step,setStep]=useState<1|2>(1),[error,setError]=useState(''),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
@@ -100,6 +114,7 @@ export function PortalAuth({mode='login',register=false,demo=false}:{mode?:AuthM
    <Link href="/admin/login" className="portal-staff-link">Team sign-in</Link>
   </>}
  </section><aside className="portal-auth-story">
+  <StoryVideo/>
   <span className="portal-kicker"><ShieldCheck size={16}/> YOUR A1Z TINT ACCOUNT</span>
   <h2>Your tint appointment,<br/><em>all in one place.</em></h2>
   <p>See your appointments, change a booking, and send photos to the A1Z Tint team.</p>

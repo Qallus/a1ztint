@@ -153,7 +153,8 @@ function contactDetails(body: Record<string, unknown>, {lastRequired, phoneRequi
 export function newPublicBooking(body: Record<string, unknown>, now = Date.now()): Booking {
   const id = typeof body.id === 'string' && UUID.test(body.id) ? body.id.toLowerCase() : '';
   if (!id) throw new OperationError('Invalid booking request.', 400);
-  const person = contactDetails(body, {lastRequired: true, phoneRequired: true});
+  // Website requests need a first name, email and phone. The last name is optional, to make sending one easier.
+  const person = contactDetails(body, {lastRequired: false, phoneRequired: true});
   const {appointment: type, ...details} = requestDetails(body, {vehicleRequired: true}, now);
   const at = new Date(now).toISOString();
   return {

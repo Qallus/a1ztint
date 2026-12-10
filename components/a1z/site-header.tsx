@@ -173,9 +173,6 @@ export function SiteHeader() {
                               <MenuLink key={service.href} href={service.href} label={service.label} note={service.note} Icon={serviceIcons[service.id] ?? Car} onPick={closeMega} />
                             ))}
                           </ul>
-                          <Link href="/services" onClick={closeMega} className="mt-1 inline-flex items-center gap-1 px-2.5 text-xs font-semibold text-[var(--a1z-muted)] hover:text-[var(--a1z-text)]">
-                            All services <ArrowRight className="h-3.5 w-3.5" aria-hidden />
-                          </Link>
                         </nav>
 
                         <nav aria-labelledby="mega-company" className="p-4 pl-0">
@@ -194,18 +191,19 @@ export function SiteHeader() {
                             <Link href="/book" onClick={closeMega} className="a1z-btn a1z-btn-primary w-full">
                               Book now <ArrowRight className="h-4 w-4" aria-hidden />
                             </Link>
-                            <a href={contact.tel} className="mt-2 block text-center text-xs font-semibold text-[var(--a1z-muted)] hover:text-[var(--a1z-text)]">or call {contact.phoneDisplay}</a>
+                            <a href={contact.tel} className="mt-2 flex items-center justify-center gap-1.5 text-xs font-semibold text-[var(--a1z-muted)] hover:text-[var(--a1z-text)]">
+                              <Phone className="h-3.5 w-3.5" aria-hidden /> {contact.phoneDisplay}
+                            </a>
                           </div>
                         </div>
                         {/* Hours: one row across the whole menu. */}
-                        <div className="col-span-3 flex items-center justify-between gap-4 border-t border-[var(--a1z-line)] bg-[var(--a1z-surface-2)] px-6 py-3 text-xs text-[var(--a1z-muted)]">
+                        <div className="col-span-3 flex items-center gap-4 border-t border-[var(--a1z-line)] bg-[var(--a1z-surface-2)] px-6 py-3 text-xs text-[var(--a1z-muted)]">
                           <p className="flex items-center gap-2">
                             <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
                             <span><strong className="font-semibold text-[var(--a1z-text)]">Mon–Fri</strong> {business.hours.weekdays}</span>
                             <span aria-hidden>·</span>
                             <span><strong className="font-semibold text-[var(--a1z-text)]">Weekends</strong> by appointment only</span>
                           </p>
-                          <Link href="/contact" onClick={closeMega} className="font-semibold hover:text-[var(--a1z-text)]">Contact us</Link>
                         </div>
                       </div>
                     </div>

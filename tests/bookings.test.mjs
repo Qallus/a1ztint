@@ -63,8 +63,13 @@ test('website request stores location, service, film tier and vehicle as their o
 test('website request rejects weekends, past and off-hours times, unknown choices and bad details',()=>{
  for(const over of [{date:saturday()},{date:hours.addDays(today,-1)},{date:hours.addDays(today,120)},{date:'2026-02-30'},{time:'09:30'},{time:'07:00'},{time:'17:00'},{time:'16:30'},
   {locationId:'tempe'},{locationId:''},{serviceId:'wall-wraps'},{propertyType:'Home'},{vehicleMake:''},{vehicleModel:''},{vehicleYear:''},{vehicleYear:'1800'},{vehicleYear:'20x1'},
-  {filmTier:'diamond'},{serviceId:'residential',propertyType:'Home',filmTier:'hybrid'},{firstName:''},{lastName:''},{email:'not-an-email'},{phone:''},{phone:'555-0100'},{id:'123'},{message:'x'.repeat(1001)}])
+  {filmTier:'diamond'},{serviceId:'residential',propertyType:'Home',filmTier:'hybrid'},{firstName:''},{email:'not-an-email'},{phone:''},{phone:'555-0100'},{id:'123'},{message:'x'.repeat(1001)}])
   assert.equal(statusOf(()=>model.newPublicBooking(input(over))),400,JSON.stringify(over));
+});
+
+test('website request accepts a missing last name',()=>{
+ const booking=model.newPublicBooking(input({lastName:''}));
+ assert.equal(booking.status,'pending');
 });
 
 test('a shop cannot hold two active bookings at overlapping times',()=>{

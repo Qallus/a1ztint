@@ -5,7 +5,6 @@ export type ContactField = "firstName" | "lastName" | "phone" | "email" | "messa
 export function contactErrors(value: (field: ContactField) => string): Partial<Record<ContactField, string>> {
   const errors: Partial<Record<ContactField, string>> = {};
   if (!value("firstName")) errors.firstName = "Please enter your first name.";
-  if (!value("lastName")) errors.lastName = "Please enter your last name.";
 
   const digits = value("phone").replace(/\D/g, "");
   const phone = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;

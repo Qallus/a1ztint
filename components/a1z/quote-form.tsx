@@ -5,7 +5,7 @@ import { CheckCircle2, MessageSquare, Phone } from "lucide-react";
 import { BookingPicker } from "./booking-picker";
 import { slotProblem, TIMEZONE } from "@/lib/bookings/hours";
 import { serviceIdForChoice, vehicleTypes } from "@/lib/services/catalog.mjs";
-import { contact, locations, quoteForm } from "./data";
+import { contact, locations, quoteForm, services } from "./data";
 import { FieldError, SpamTrap } from "./fields";
 import { forUpload, PhotoField, type PickedFile } from "./photo-field";
 import { Input, Textarea } from "./ui/input";
@@ -14,8 +14,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { contactErrors, emptyVehicle, MESSAGE_MAX, vehicleErrors, type VehicleValues } from "./request-rules";
 import { VehicleFields } from "./vehicle-fields";
 
-// Validates in the browser, then saves the request through /api/bookings, which validates again, refuses a time
-// already taken at that shop, and links the request to a contact and lead. No emails are sent until the owner approves.
+// Only name, phone and email are required, so as many visitors as possible send a request.
+// With a service, vehicle or property, location, day and time (and, for automotive, the vehicle) it saves through /api/bookings,
+// which validates again, refuses a time already taken at that shop, and links the request to a contact and lead.
+// Without them it saves as a quote request through /api/contact, with everything the visitor did fill in.
+// No emails are sent until the owner approves.
 
 type Field = "firstName" | "lastName" | "phone" | "email" | "propertyType" | "service" | "vehicleYear" | "vehicleMake" | "vehicleModel" | "location" | "when" | "message";
 type Errors = Partial<Record<Field, string>>;
@@ -30,24 +33,28 @@ const vehicleRule = (service: string, property: string) => {
 };
 
 type Choices = { service: string; property: string; location: string; date: string; time: string; vehicle: VehicleValues };
-function validate(data: FormData, { service, property, location, date, time, vehicle }: Choices): Errors {
+// Only name, phone and email must be filled in. Other fields are checked only when something is entered (a year like 1800,
+// a time that has passed).
+function validate(data: FormData, { service, property, date, time, vehicle }: Choices): Errors {
   const value = (key: string) => String(data.get(key) ?? "").trim();
   const errors: Errors = { ...contactErrors(value) };
   const rule = vehicleRule(service, property);
-  if (rule.ask) Object.assign(errors, vehicleErrors(vehicle, rule.automotive));
-
-  if (!property) errors.propertyType = "Please choose what we're tinting.";
-  if (!service) errors.service = "Please choose a service.";
-  if (!location) errors.location = "Please choose a location.";
-
-  if (!date) errors.when = "Please pick a weekday for your appointment.";
-  else if (!time) errors.when = "Please pick a time.";
-  else {
+  if (rule.ask) Object.assign(errors, vehicleErrors(vehicle, false));
+  if (date && time) {
     const problem = slotProblem(date, time);
     if (problem) errors.when = problem;
   }
-
   return errors;
+}
+
+/** True when the request has everything a booking needs; otherwise it is sent as a quote request. */
+function bookable({ service, property, location, date, time, vehicle }: Choices) {
+  if (!service || !property || !date || !time || !locations.some((shop) => shop.name === location)) return false;
+  const chosen = services.find((item) => item.name === service);
+  // The vehicle or property must fit the service ("Not sure yet" takes any).
+  if (chosen && property !== "Other" && !(chosen.propertyTypes as readonly string[]).includes(property)) return false;
+  const rule = vehicleRule(service, property);
+  return !rule.automotive || !Object.keys(vehicleErrors(vehicle, true)).length;
 }
 
 const formatWhen = (iso: string) =>
@@ -106,6 +113,31 @@ export function QuoteForm() {
     try {
       const rule = vehicleRule(service, property);
       const fields = Object.fromEntries(data);
+      if (!bookable({ service, property, location, date, time, vehicle })) {
+        // Not enough for a booking: save it as a quote request. The team calls or texts to set a time.
+        const lines = [
+          ["Service", service],
+          ["Vehicle or property", property],
+          ["Vehicle", rule.ask ? [vehicle.vehicleYear, vehicle.vehicleMake, vehicle.vehicleModel].filter(Boolean).join(" ") : ""],
+          ["Location", location],
+          ["Preferred day", date && time ? `${formatWhen(`${date}T${time}:00-07:00`)} (Arizona time)` : date],
+        ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`);
+        const note = String(fields.message ?? "").trim();
+        const message = [note, lines.length ? `Quote form answers:\n${lines.join("\n")}` : "Sent from the quote form with no details picked."].filter(Boolean).join("\n\n");
+        const response = await fetch("/api/contact", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: requestId.current, kind: "contact", name: `${String(fields.firstName ?? "").trim()} ${String(fields.lastName ?? "").trim()}`.trim(),
+            email: fields.email, phone: fields.phone, service: service || "Quote request", message, files: forUpload(photos), website: fields.website,
+          }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || `We couldn't send your request. Please call or text ${contact.phoneDisplay}.`);
+        setConfirmed({ id: result.id, start_time: "", photosFailed: false });
+        requestAnimationFrame(() => successRef.current?.focus());
+        return;
+      }
       const response = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -149,9 +181,10 @@ export function QuoteForm() {
     requestAnimationFrame(() => formRef.current?.querySelector<HTMLElement>("input")?.focus());
   }
 
+  const optional = <span className="font-normal text-[var(--a1z-muted)]">(optional)</span>;
   const select = (field: "propertyType" | "service", label: string, options: string[], value: string, choose: (value: string) => void) => (
     <div>
-      <label htmlFor={ids(field).input} className="mb-1.5 block text-sm font-semibold">{label} *</label>
+      <label htmlFor={ids(field).input} className="mb-1.5 block text-sm font-semibold">{label} {optional}</label>
       <Select name={field} value={value} onValueChange={choose}>
         <SelectTrigger id={ids(field).input} aria-invalid={errors[field] ? true : undefined} aria-describedby={errors[field] ? ids(field).error : undefined}>
           <SelectValue placeholder="Choose one" />
@@ -164,10 +197,10 @@ export function QuoteForm() {
     </div>
   );
 
-  const text = (field: "firstName" | "lastName" | "phone" | "email", label: string, props: React.InputHTMLAttributes<HTMLInputElement>) => (
+  const text = (field: "firstName" | "lastName" | "phone" | "email", label: string, props: React.InputHTMLAttributes<HTMLInputElement>, required = true) => (
     <div>
-      <label htmlFor={ids(field).input} className="mb-1.5 block text-sm font-semibold">{label} *</label>
-      <Input {...a11y(field)} required {...props} />
+      <label htmlFor={ids(field).input} className="mb-1.5 block text-sm font-semibold">{label} {required ? "*" : optional}</label>
+      <Input {...a11y(field)} required={required} {...props} />
       <FieldError id={ids(field).error} message={errors[field]} />
     </div>
   );
@@ -178,7 +211,7 @@ export function QuoteForm() {
         <div>
           <p className="a1z-eyebrow">Free quote</p>
           <h2 id="a1z-quote-title" className="a1z-display mt-2 text-4xl sm:text-5xl">{quoteForm.heading}</h2>
-          <p className="mt-4 text-[var(--a1z-muted)]">{quoteForm.intro} Pick a weekday time that works for you and we&apos;ll confirm.</p>
+          <p className="mt-4 text-[var(--a1z-muted)]">{quoteForm.intro} Pick a weekday time if you like, or leave it and we&apos;ll call or text to set one.</p>
           <p className="mt-6 text-sm font-semibold">Rather talk now?</p>
           <div className="mt-3 flex flex-col gap-3 sm:flex-row lg:flex-col xl:flex-row">
             <a href={contact.tel} className="a1z-btn a1z-btn-ghost">
@@ -198,7 +231,7 @@ export function QuoteForm() {
               <p className="mx-auto mt-3 max-w-md text-[var(--a1z-muted)]">{quoteForm.success}</p>
               {confirmed.photosFailed && <p role="alert" className="mx-auto mt-3 max-w-md text-sm font-semibold text-[var(--a1z-accent)]">Your request was saved, but your photos didn&apos;t upload. You can text them to {contact.phoneDisplay}.</p>}
               <dl className="mx-auto mt-5 grid max-w-sm gap-1 text-sm">
-                <div><dt className="inline text-[var(--a1z-muted)]">Requested: </dt><dd className="inline font-semibold">{formatWhen(confirmed.start_time)} (Arizona time)</dd></div>
+                <div><dt className="inline text-[var(--a1z-muted)]">Requested: </dt><dd className="inline font-semibold">{confirmed.start_time ? `${formatWhen(confirmed.start_time)} (Arizona time)` : "We'll call or text you to set a time"}</dd></div>
                 <div><dt className="inline text-[var(--a1z-muted)]">Reference: </dt><dd className="inline font-semibold">{confirmed.id.slice(0, 8).toUpperCase()}</dd></div>
               </dl>
               <button type="button" onClick={reset} className="a1z-btn a1z-btn-ghost mt-6">Send another request</button>
@@ -206,7 +239,7 @@ export function QuoteForm() {
           ) : (
             <form ref={formRef} onSubmit={onSubmit} noValidate className="grid gap-5 sm:grid-cols-2">
               {text("firstName", "First name", { type: "text", autoComplete: "given-name", maxLength: 75 })}
-              {text("lastName", "Last name", { type: "text", autoComplete: "family-name", maxLength: 75 })}
+              {text("lastName", "Last name", { type: "text", autoComplete: "family-name", maxLength: 75 }, false)}
               {text("phone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 20, placeholder: "480-555-0123" })}
               {text("email", "Email", { type: "email", autoComplete: "email", maxLength: 200 })}
               {select("propertyType", "Vehicle or property", quoteForm.propertyTypes, property, setProperty)}
@@ -217,13 +250,13 @@ export function QuoteForm() {
                   values={vehicle}
                   onChange={(patch) => setVehicle((prev) => ({ ...prev, ...patch }))}
                   errors={errors}
-                  required={vehicleRule(service, property).automotive}
+                  required={false}
                   showTier={vehicleRule(service, property).automotive}
                 />
               )}
 
               <fieldset className="sm:col-span-2" aria-describedby={errors.location ? ids("location").error : undefined}>
-                <legend className="mb-1.5 text-sm font-semibold">Preferred location *</legend>
+                <legend className="mb-1.5 text-sm font-semibold">Preferred location {optional}</legend>
                 <RadioGroup id={ids("location").input} name="location" value={location} onValueChange={(value) => { setLocation(value); setTime(""); }} className="grid-cols-2">
                   {quoteForm.locations.map((option, index) => (
                     <RadioCard key={option} id={`${uid}-location-${index}`} value={option} title={option} invalid={Boolean(errors.location)} className="items-center py-3" />
@@ -233,7 +266,7 @@ export function QuoteForm() {
               </fieldset>
 
               <div className="sm:col-span-2">
-                <p className="mb-1.5 text-sm font-semibold">Appointment date &amp; time *</p>
+                <p className="mb-1.5 text-sm font-semibold">Appointment date &amp; time {optional}</p>
                 <BookingPicker
                   date={date}
                   time={time}

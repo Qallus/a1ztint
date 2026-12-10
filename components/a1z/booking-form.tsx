@@ -2,15 +2,18 @@
 
 // /book: service and vehicle, then product options (film package, windows or window sizes, add-ons, photos), then location, then weekday and time, then contact details,
 // then an optional deposit. Online payment is not set up yet: the deposit step only records the choice.
-// Saves through /api/bookings, which checks everything again, refuses a time already taken at that shop,
-// and links the request to a contact and lead in the dashboard. No emails are sent until the owner approves them.
+// Only name, phone and email are required, so as many visitors as possible send a request. Every other step can be skipped.
+// With a service, location, day and time (and, for automotive, the vehicle) it saves through /api/bookings, which checks
+// everything again, refuses a time already taken at that shop, and links the request to a contact and lead in the dashboard.
+// Without them it saves as a quote request through /api/contact, with everything the visitor did fill in.
+// No emails are sent until the owner approves them.
 import { useRef, useState, type FormEvent, type InputHTMLAttributes } from "react";
 import { CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/layeredfx/utils";
 import { BookingPicker } from "./booking-picker";
 import { slotProblem, TIMEZONE } from "@/lib/bookings/hours";
 import { addons as addonList, defaultVehicleWindows, deposit as depositInfo, filmTiers, homeFilmTypes, homeShades, productOptionsText, serviceIdForChoice, tierLines, vehicleTypes, type HomeFilmTypeId, type HomeShadeId, type ProductOptions, type VehicleWindowId, type XpelLineId } from "@/lib/services/catalog.mjs";
-import { ColourPicker, DIAGRAM_ADDONS, newPane, PaneList, paneProblem, panesForUpload, ShadePicker, VehicleWindowPicker, xpelSourceNote, type PaneRow } from "./product-options";
+import { ColourPicker, DIAGRAM_ADDONS, filledPanes, newPane, PaneList, panesForUpload, ShadePicker, VehicleWindowPicker, xpelSourceNote, type PaneRow } from "./product-options";
 import { Checkbox } from "./ui/checkbox";
 import { PlaceholderText } from "./placeholder-text";
 import { contact, locations, quoteForm, services } from "./data";
@@ -66,6 +69,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
   const [refreshKey, setRefreshKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [photos, setPhotos] = useState<PickedFile[]>([]);
+  // start_time is empty when the request was saved as a quote request (no day and time picked).
   const [confirmed, setConfirmed] = useState<{ id: string; start_time: string; photosFailed: boolean } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   // One id per request attempt, so a retried submit can't create a duplicate booking.
@@ -80,7 +84,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
   const hasLine = automotive && Boolean(vehicle.filmTier) && Boolean(line);
   const options: ProductOptions = askVehicle
     ? { kind: "vehicle", windows: windows as VehicleWindowId[], line: hasLine ? (line as XpelLineId) : null, front: hasLine ? frontShade : null, rear: hasLine ? rearShade : null }
-    : { kind: "panes", panes: measureLater ? [] : panesForUpload(panes), filmType: filmType || null, shade: homeShade || null };
+    : { kind: "panes", panes: measureLater ? [] : panesForUpload(filledPanes(panes)), filmType: filmType || null, shade: homeShade || null };
   const hasFront = windows.includes("front-sides");
   const hasRear = windows.some((id) => id !== "front-sides");
   function chooseTier(tier: string) {
@@ -96,17 +100,32 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
     requestAnimationFrame(() => headingRef.current?.focus());
   }
 
+  // A full booking needs a service, what we're tinting, a shop, a day and time, and for automotive tint the vehicle.
+  const vehicleComplete = !automotive || !Object.keys(vehicleErrors(vehicle, true)).length;
+  const canBook = Boolean(service && property && chosenShop && date && time && vehicleComplete);
+
+  // Steps only stop for values that are filled in but wrong (a vehicle year like 1800, a time that has passed).
+  // Leaving something blank is fine: only name, phone and email are required.
   function stepProblem() {
-    if (step === SERVICE) {
-      if (!service) return "Please choose a service.";
-      if (!property) return "Please choose what we're tinting.";
-      if (askVehicle && Object.keys(vehicleErrors(vehicle, automotive)).length) return "Please check the vehicle details.";
-      if (askVehicle) return windows.length || addons.some((id) => DIAGRAM_ADDONS.some((addon) => addon.id === id)) ? "" : "Please choose at least one window.";
-      return measureLater ? "" : paneProblem(panes);
-    }
-    if (step === LOCATION) return location ? "" : "Please choose a location.";
-    if (step === LAST) return deposit ? "" : "Please choose whether to pay a deposit.";
-    return !date ? "Please pick a weekday." : !time ? "Please pick a time." : slotProblem(date, time) || "";
+    if (step === SERVICE && askVehicle && Object.keys(vehicleErrors(vehicle, false)).length) return "Please check the vehicle details.";
+    if (step === TIME && date && time) return slotProblem(date, time) || "";
+    return "";
+  }
+
+  /** Everything the visitor chose, as readable lines, for a quote request. */
+  function requestLines() {
+    const rows: [string, string][] = [
+      ["Service", service],
+      ["Vehicle or property", property],
+      ...(askVehicle ? [["Vehicle", [vehicle.vehicleYear, vehicle.vehicleMake, vehicle.vehicleModel].filter(Boolean).join(" ")] as [string, string]] : []),
+      ...(automotive ? [["Film package", tierName(vehicle.filmTier)] as [string, string]] : []),
+      ...(property ? [["Windows and film", productOptionsText(options)] as [string, string]] : []),
+      ...(automotive && addons.length ? [["Add-ons", addonNames(addons)] as [string, string]] : []),
+      ["Location", location],
+      ["Preferred day", date && time ? `${formatWhen(`${date}T${time}:00-07:00`)} (Arizona time)` : date],
+      ["Deposit", deposit === "yes" ? "Wants to pay a deposit" : ""],
+    ];
+    return rows.filter(([, value]) => value);
   }
 
   async function onSubmit(event: FormEvent<HTMLFormElement>) {
@@ -127,13 +146,8 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
       else go(LAST);
       return;
     }
-    const depositProblem = stepProblem();
-    if (depositProblem) {
-      setErrors({ step: depositProblem });
-      return;
-    }
     // The chosen time may have passed while the form was open.
-    const late = slotProblem(date, time);
+    const late = canBook ? slotProblem(date, time) : "";
     if (late) {
       setTime("");
       go(TIME, late);
@@ -150,6 +164,24 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
     requestId.current ??= crypto.randomUUID();
     const fallback = `We couldn't send your request. Please call or text ${contact.phoneDisplay}.`;
     try {
+      if (!canBook) {
+        // No day and time (or no shop): save it as a quote request instead. The team calls or texts to set a time.
+        const lines = requestLines().map(([label, value]) => `${label}: ${value}`);
+        const message = [details.message.trim(), lines.length ? `Booking form answers:\n${lines.join("\n")}` : "Sent from the booking form with no details picked."].filter(Boolean).join("\n\n");
+        const response = await fetch("/api/contact", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: requestId.current, kind: "contact", name: `${details.firstName} ${details.lastName}`.trim(), email: details.email, phone: details.phone,
+            service: service || "Booking request", message, files: forUpload(photos), website: new FormData(form).get("website"),
+          }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(result.message || fallback);
+        setConfirmed({ id: result.id, start_time: "", photosFailed: false });
+        requestAnimationFrame(() => headingRef.current?.focus());
+        return;
+      }
       const response = await fetch("/api/bookings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -177,14 +209,16 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
     }
   }
 
-  const text = (field: Exclude<ContactField, "message">, label: string, props: InputHTMLAttributes<HTMLInputElement>) => (
+  const text = (field: Exclude<ContactField, "message">, label: string, props: InputHTMLAttributes<HTMLInputElement>, required = true) => (
     <div>
-      <label htmlFor={`book-${field}`} className="mb-1.5 block text-sm font-semibold">{label} *</label>
+      <label htmlFor={`book-${field}`} className="mb-1.5 block text-sm font-semibold">
+        {label} {required ? "*" : <span className="font-normal text-[var(--a1z-muted)]">(optional)</span>}
+      </label>
       <Input
         id={`book-${field}`}
         name={field}
         value={details[field]}
-        required
+        required={required}
         onChange={(e) => setDetails((prev) => ({ ...prev, [field]: e.target.value }))}
         aria-invalid={errors[field] ? true : undefined}
         aria-describedby={errors[field] ? `book-${field}-error` : undefined}
@@ -202,7 +236,12 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
         <p className="mx-auto mt-3 max-w-md text-[var(--a1z-muted)]">{quoteForm.success}</p>
         {confirmed.photosFailed && <p role="alert" className="mx-auto mt-3 max-w-md text-sm font-semibold text-[var(--a1z-accent)]">Your request was saved, but your photos didn&apos;t upload. You can text them to {contact.phoneDisplay}.</p>}
         <dl className="mx-auto mt-5 grid max-w-sm gap-1 text-sm">
-          <Summary rows={[["Service", service], ...(automotive ? [["Film package", tierName(vehicle.filmTier)] as [string, string]] : []), ["Windows and film", productOptionsText(options)], ...(automotive && addons.length ? [["Add-ons", addonNames(addons)] as [string, string]] : []), ["Location", location], ["Requested", `${formatWhen(confirmed.start_time)} (Arizona time)`], ...(deposit === "yes" ? [["Deposit", "We'll contact you to collect it"] as [string, string]] : []), ["Reference", confirmed.id.slice(0, 8).toUpperCase()]]} />
+          <Summary rows={[
+            ...requestLines().filter(([label]) => label !== "Preferred day" && label !== "Deposit"),
+            ["Requested", confirmed.start_time ? `${formatWhen(confirmed.start_time)} (Arizona time)` : "We'll call or text you to set a time"],
+            ...(deposit === "yes" ? [["Deposit", "We'll contact you to collect it"] as [string, string]] : []),
+            ["Reference", confirmed.id.slice(0, 8).toUpperCase()],
+          ]} />
         </dl>
       </div>
     );
@@ -231,7 +270,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
         {step === 0 && (
           <>
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold">Service *</legend>
+              <legend className="mb-2 text-sm font-semibold">Service <span className="font-normal text-[var(--a1z-muted)]">(optional)</span></legend>
               <RadioGroup name="service" value={service} onValueChange={(value) => { setService(value); setProperty(""); setVehicle((prev) => ({ ...emptyVehicle, filmTier: prev.filmTier })); }} className="sm:grid-cols-2">
                 {quoteForm.services.map((name, index) => (
                   <RadioCard key={name} id={`book-service-${index}`} value={name} title={name} note={services.find((item) => item.name === name)?.summary ?? "We'll help you choose"} />
@@ -240,7 +279,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
             </fieldset>
             {service && (
               <fieldset className="mt-6">
-                <legend className="mb-2 text-sm font-semibold">What are we tinting? *</legend>
+                <legend className="mb-2 text-sm font-semibold">What are we tinting? <span className="font-normal text-[var(--a1z-muted)]">(optional)</span></legend>
                 <RadioGroup name="propertyType" value={property} onValueChange={(value) => { setProperty(value); setWindows(defaultVehicleWindows(value)); setAddons((prev) => prev.filter((id) => !DIAGRAM_ADDONS.some((addon) => addon.id === id))); }} className="grid-cols-2 sm:grid-cols-3">
                   {propertyOptions.map((name, index) => <RadioCard key={name} id={`book-property-${index}`} value={name} title={name} />)}
                 </RadioGroup>
@@ -254,7 +293,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
                   values={vehicle}
                   onChange={(patch) => setVehicle((prev) => ({ ...prev, ...patch }))}
                   errors={errors}
-                  required={automotive}
+                  required={false}
                   showTier={false}
                 />
               </fieldset>
@@ -278,7 +317,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
                     <span className="block text-sm text-[var(--a1z-muted)]">We&apos;ll measure when we see the windows.</span>
                   </span>
                 </label>
-                {!measureLater && <PaneList rows={panes} onChange={(rows) => { setPanes(rows); if (errors.step && !paneProblem(rows)) setErrors({}); }} invalid={Boolean(errors.step)} />}
+                {!measureLater && <PaneList rows={panes} onChange={setPanes} invalid={false} />}
               </section>
             ))}
           </>
@@ -383,7 +422,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
           <>
             <div className="grid gap-5 sm:grid-cols-2">
               {text("firstName", "First name", { type: "text", autoComplete: "given-name", maxLength: 75 })}
-              {text("lastName", "Last name", { type: "text", autoComplete: "family-name", maxLength: 75 })}
+              {text("lastName", "Last name", { type: "text", autoComplete: "family-name", maxLength: 75 }, false)}
               {text("phone", "Phone", { type: "tel", inputMode: "tel", autoComplete: "tel", maxLength: 20, placeholder: "480-555-0123" })}
               {text("email", "Email", { type: "email", autoComplete: "email", maxLength: 200 })}
               <div className="sm:col-span-2">
@@ -411,24 +450,19 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
             <div className="mb-6 rounded-xl border border-[var(--a1z-line)] p-4 text-sm">
               <dl className="grid gap-1">
                 <Summary rows={[
-                  ["Service", `${service} (${property})`],
-                  ...(askVehicle && vehicle.vehicleMake ? [["Vehicle", [vehicle.vehicleYear, vehicle.vehicleMake, vehicle.vehicleModel].filter(Boolean).join(" ")] as [string, string]] : []),
-                  ...(automotive ? [["Film package", tierName(vehicle.filmTier)] as [string, string]] : []),
-                  ["Windows and film", productOptionsText(options)],
-                  ...(automotive && addons.length ? [["Add-ons", addonNames(addons)] as [string, string]] : []),
+                  ...requestLines().filter(([label]) => label !== "Preferred day" && label !== "Deposit"),
                   ...(photos.length ? [["Photos", `${photos.length} added`] as [string, string]] : []),
-                  ["Location", location],
-                  ["Time", `${formatWhen(`${date}T${time}:00-07:00`)} (Arizona time)`],
+                  ["Time", date && time ? `${formatWhen(`${date}T${time}:00-07:00`)} (Arizona time)` : "We'll call or text you to set a time"],
                   ["Name", `${details.firstName} ${details.lastName}`.trim()],
                 ]} />
               </dl>
               <button type="button" onClick={() => go(OPTIONS)} className="mt-3 text-sm font-semibold text-[var(--a1z-accent)] underline underline-offset-4">Change product options</button>
             </div>
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold">Would you like to pay a deposit to hold your time? *</legend>
+              <legend className="mb-2 text-sm font-semibold">Would you like to pay a deposit to hold your time? <span className="font-normal text-[var(--a1z-muted)]">(optional)</span></legend>
               <RadioGroup name="deposit" value={deposit} onValueChange={setDeposit} className="sm:grid-cols-2" aria-describedby="book-deposit-note">
-                <RadioCard id="book-deposit-yes" value="yes" title="Yes, add a deposit" note="We'll contact you to collect it." invalid={Boolean(errors.step) && !deposit} />
-                <RadioCard id="book-deposit-no" value="no" title="No deposit for now" note="You can still book. We'll confirm by call or text." invalid={Boolean(errors.step) && !deposit} />
+                <RadioCard id="book-deposit-yes" value="yes" title="Yes, add a deposit" note="We'll contact you to collect it." />
+                <RadioCard id="book-deposit-no" value="no" title="No deposit for now" note="You can still book. We'll confirm by call or text." />
               </RadioGroup>
               <p id="book-deposit-note" className="mt-3 text-sm text-[var(--a1z-muted)]">
                 {depositInfo.online ? null : <>Online payment isn&apos;t set up yet, so nothing is charged here. If you choose a deposit, we&apos;ll contact you to collect it. Amount: <PlaceholderText value={depositInfo.amount} /></>}
