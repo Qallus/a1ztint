@@ -23,7 +23,7 @@ test('structured data lists the open shop only and leaves out unknown values',()
   assert.deepEqual(data.location.map(l=>l.address.postalCode),['85204']);
   const json=JSON.stringify(data);
   assert.equal(/\[[A-Z ]+\]/.test(json),false,'placeholders must not be published');
-  assert.equal(json.includes('openingHours'),false,'hours are not confirmed');
+  assert.deepEqual(data.location.map(l=>l.openingHours),['Mo-Fr 09:00-16:00']);
   assert.doesNotMatch(json,/LayeredFX|Scottsdale|layeredfx/i);
   const script=BusinessJsonLd();
   assert.equal(script.props.type,'application/ld+json');

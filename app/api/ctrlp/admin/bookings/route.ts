@@ -6,11 +6,10 @@ import {readBody} from '@/lib/operations/security.mjs';
 import {appointments} from '@/lib/bookings/catalog';
 import {MAX_DAYS_AHEAD, newStaffBooking, staffUpdate, type Booking} from '@/lib/bookings/model';
 import {createBooking, getBooking, getBookingPhoto, linkBookingToLead, listBookingPhotos, listBookings, listNotifications, saveBooking} from '@/lib/bookings/server';
-import {SLOT_HOURS, TIMEZONE} from '@/lib/bookings/hours';
+import {CLOSING_HOUR, SLOT_HOURS, TIMEZONE} from '@/lib/bookings/hours';
 
 // The one set of booking hours, shown read-only on the Availability tab: Monday (1) to Friday (5).
-const lastStart = Math.max(...SLOT_HOURS);
-const hoursRules = [1, 2, 3, 4, 5].map(day => ({id: `hours-${day}`, appointment_type_id: null, day_of_week: day, start_time: `${String(Math.min(...SLOT_HOURS)).padStart(2, '0')}:00`, end_time: `${String(lastStart).padStart(2, '0')}:00`, timezone: TIMEZONE, is_available: true}));
+const hoursRules = [1, 2, 3, 4, 5].map(day => ({id: `hours-${day}`, appointment_type_id: null, day_of_week: day, start_time: `${String(Math.min(...SLOT_HOURS)).padStart(2, '0')}:00`, end_time: `${String(CLOSING_HOUR).padStart(2, '0')}:00`, timezone: TIMEZONE, is_available: true}));
 
 export const dynamic = 'force-dynamic';
 const headers = {'Cache-Control': 'private, no-store'};

@@ -22,17 +22,20 @@ const saturday=()=>{let d=hours.addDays(today,1);while(new Date(`${d}T12:00:00Z`
 const input=(over={})=>({id:crypto.randomUUID(),serviceId:'automotive',propertyType:'Truck',locationId:'mesa',vehicleYear:'2021',vehicleMake:'Ford',vehicleModel:'F-150',filmTier:'nano-ceramic',date:weekday(3),time:'10:00',firstName:' Ana ',lastName:'Ruiz',email:'Ana@Example.com',phone:'(480) 555-0100',message:'Front windows',...over});
 const statusOf=fn=>{try{fn();}catch(e){return e.status;}return 200;};
 
-test('one set of hours: weekdays, hourly 8 AM to 4 PM, Arizona time',()=>{
- assert.deepEqual(hours.SLOT_HOURS,[8,9,10,11,12,13,14,15,16]);
+test('one set of hours: weekdays, hourly 9 AM to 3 PM start times, Arizona time',()=>{
+ assert.deepEqual(hours.SLOT_HOURS,[9,10,11,12,13,14,15]);
+ assert.equal(hours.CLOSING_HOUR,16);
  assert.equal(hours.TIMEZONE,'America/Phoenix');
- assert.equal(hours.slotProblem(saturday(),'10:00'),'We book appointments Monday to Friday.');
+ assert.equal(hours.slotProblem(saturday(),'10:00'),hours.WEEKEND_MESSAGE);
  assert.equal(hours.slotProblem(weekday(1),'09:30'),'Choose one of the available times.');
  assert.equal(hours.slotProblem(weekday(1),'17:00'),'Choose one of the available times.');
- assert.equal(hours.slotProblem(weekday(1),'16:00'),null);
+ assert.equal(hours.slotProblem(weekday(1),'16:00'),'Choose one of the available times.');
+ assert.equal(hours.slotProblem(weekday(1),'08:00'),'Choose one of the available times.');
+ assert.equal(hours.slotProblem(weekday(1),'15:00'),null);
  assert.equal(hours.slotProblem(hours.addDays(today,-1),'10:00'),'Choose a date in the future.');
  assert.match(hours.slotProblem(hours.addDays(today,hours.MAX_DAYS_AHEAD+7),'10:00'),/up to 90 days/);
  // A time earlier today has passed.
- assert.equal(hours.slotProblem(today,'08:00',Date.parse(`${today}T09:00:00-07:00`)),hours.isWeekend(today)?'We book appointments Monday to Friday.':'That time has already passed. Choose a later time.');
+ assert.equal(hours.slotProblem(today,'09:00',Date.parse(`${today}T10:00:00-07:00`)),hours.isWeekend(today)?hours.WEEKEND_MESSAGE:'That time has already passed. Choose a later time.');
  assert.equal(hours.slotTaken(weekday(1),'10:00',60,[{start:new Date(`${weekday(1)}T10:30:00-07:00`).toISOString(),end:new Date(`${weekday(1)}T11:30:00-07:00`).toISOString()}]),true);
  assert.equal(hours.slotTaken(weekday(1),'09:00',60,[{start:new Date(`${weekday(1)}T10:00:00-07:00`).toISOString(),end:new Date(`${weekday(1)}T11:00:00-07:00`).toISOString()}]),false);
 });
@@ -152,7 +155,7 @@ const post=(body,options)=>publicApi.POST(request('/api/bookings',body,options))
 test('website requests: same-site, spam trap, bad JSON and size limit are refused without saving',async()=>{const saves=fixture.saves.length;assert.equal((await post(input(),{origin:'https://evil.test'})).status,403);assert.equal((await post(input({website:'spam'}))).status,400);assert.equal((await post('not json')).status,400);assert.equal((await post('x'.repeat(9_000_001))).status,413);assert.equal(fixture.saves.length,saves);assert.equal(fixture.notifies.length,0);assert.equal(fixture.links.length,0);});
 
 test('website request is saved, linked to a lead and returns only customer-safe fields',async()=>{
- const response=await post(input({date:weekday(2),time:'08:00'}));assert.equal(response.status,201);
+ const response=await post(input({date:weekday(2),time:'13:00'}));assert.equal(response.status,201);
  const data=await response.json();assert.equal(data.booking.title,'Automotive Tint');assert.equal(data.booking.location_id,'mesa');assert.equal(data.booking.vehicle_make,'Ford');
  assert.equal('internal_notes' in data.booking,false);assert.equal(data.email,'skipped');
  assert.equal(fixture.links.at(-1),data.booking.id);assert.equal(fixture.notifies.at(-1),'booked');
@@ -206,7 +209,7 @@ test('portal lists and changes only the signed-in customer’s appointments, and
 
 test('dashboard bookings reject viewers, keep unconnected resources honest and use revisions',async()=>{const b=model.newPublicBooking(input({email:'staff-test@example.com',date:weekday(7)}));fixture.bookings.set(b.id,b);fixture.role='viewer';assert.equal((await adminApi.PATCH(request('/api/ctrlp/admin/bookings',{resource:'appointment',id:b.id,revision:0,status:'confirmed'},{method:'PATCH'}))).status,403);fixture.role='staff';const typeResponse=await adminApi.POST(request('/api/ctrlp/admin/bookings',{resource:'appointment_type',name:'X'}));assert.equal(typeResponse.status,503);assert.equal((await typeResponse.json()).configurationRequired,true);const updated=await adminApi.PATCH(request('/api/ctrlp/admin/bookings',{resource:'appointment',id:b.id,revision:0,status:'confirmed',assigned_staff_id:'m1',internal_notes:'Call first'},{method:'PATCH'}));assert.equal(updated.status,200);assert.equal((await updated.json()).appointment.status,'confirmed');assert.equal((await adminApi.PATCH(request('/api/ctrlp/admin/bookings',{resource:'appointment',id:b.id,revision:0,status:'completed'},{method:'PATCH'}))).status,409);const listed=await (await adminApi.GET(new Request('https://a1z.example/api/ctrlp/admin/bookings'))).json();const summary=await (await adminApi.GET(new Request('https://a1z.example/api/ctrlp/admin/bookings?summary=1'))).json();assert.ok(Number.isInteger(summary.upcoming)&&summary.upcoming>=1);assert.equal('appointments' in summary,false);assert.ok(Array.isArray(summary.next)&&summary.next.length<=5);assert.ok(summary.next.every(n=>!('customer_email' in n)&&!('internal_notes' in n)));assert.ok(listed.appointments.some(a=>a.id===b.id&&a.appointment_type_id==='automotive-tint'&&a.location_id==='mesa'));
  // The dashboard shows the same weekday hours as the website.
- assert.deepEqual(listed.availabilityRules.map(r=>[r.day_of_week,r.start_time,r.end_time]),[1,2,3,4,5].map(d=>[d,'08:00','16:00']));
+ assert.deepEqual(listed.availabilityRules.map(r=>[r.day_of_week,r.start_time,r.end_time]),[1,2,3,4,5].map(d=>[d,'09:00','16:00']));
 });
 
 test('un-canceling a booking cannot take a slot someone else now holds',async()=>{

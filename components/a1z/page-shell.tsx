@@ -20,13 +20,13 @@ export function PageShell({ children }: { children: ReactNode }) {
   );
 }
 
-export function PageHero({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro?: string; children?: ReactNode }) {
+export function PageHero({ eyebrow, title, intro, children }: { eyebrow: string; title: string; intro?: ReactNode; children?: ReactNode }) {
   return (
     <header className="border-b border-[var(--a1z-line)] bg-[var(--a1z-surface)]">
       <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 sm:py-20">
         <p className="a1z-eyebrow">{eyebrow}</p>
         <h1 className="a1z-display mt-2 max-w-3xl text-4xl sm:text-6xl">{title}</h1>
-        {intro && <p className="mt-5 max-w-2xl text-lg text-[var(--a1z-muted)]">{intro}</p>}
+        {intro && <div className="mt-5 max-w-2xl text-lg text-[var(--a1z-muted)]">{intro}</div>}
         {children && <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap">{children}</div>}
       </div>
     </header>

@@ -25,6 +25,7 @@ export function businessJsonLd(origin: string = business.website) {
       name: `${business.name} ${location.name}`,
       telephone: business.phone.e164,
       address: {'@type': 'PostalAddress', streetAddress: location.address.street, addressLocality: location.address.city, addressRegion: location.address.region, postalCode: location.address.postalCode, addressCountry: location.address.country},
+      openingHours: business.hours.schema,
       hasMap: directionsUrl(location),
     })),
   };

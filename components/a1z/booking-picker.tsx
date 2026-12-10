@@ -124,7 +124,7 @@ export function BookingPicker({
             );
           })}
         </div>
-        <p className="mt-2 text-xs text-[var(--a1z-muted)]">Monday to Friday · Arizona time</p>
+        <p className="mt-2 text-xs text-[var(--a1z-muted)]">Monday to Friday · Arizona time. Weekends by appointment only: call or text us.</p>
       </div>
 
       <div>

@@ -3,7 +3,7 @@
 // Anything in [BRACKETS] is a placeholder that still needs real content from the owner.
 // Items marked `confirm: true` came from the current a1ztint site and should be confirmed before presenting.
 
-import { addressLine, business, directionsUrl, isPlaceholder, locations as shops, type BusinessLocation } from "@/lib/business/profile";
+import { addressLine, appleMapsUrl, business, directionsUrl, googleDirectionsUrl, isPlaceholder, locations as shops, type BusinessLocation } from "@/lib/business/profile";
 import { filmTiers, propertyTypes, serviceChoices, servicePath, services as catalog, type ServiceId } from "@/lib/services/catalog.mjs";
 
 export { isPlaceholder };
@@ -36,20 +36,24 @@ export const socials = [
   { label: "TikTok", href: "[TIKTOK URL]" },
 ];
 
-export type NavItem = { label: string; href: string; children?: { label: string; href: string }[] };
+export type NavItem = { label: string; href: string };
+// Top bar, after the Services mega menu.
 export const nav: NavItem[] = [
-  { label: "Services", href: "/services", children: catalog.map((service) => ({ label: service.menuLabel, href: servicePath(service) })) },
   { label: "Packages", href: "/#packages" },
-  { label: "About", href: "/about" },
-  { label: "Blog", href: "/inspiration" },
-  { label: "Contact", href: "/contact" },
   { label: "Book", href: "/book" },
+  { label: "Contact", href: "/contact" },
+  { label: "Login", href: "/login" },
 ];
-/** Extra homepage sections, listed in the footer. */
-export const footerLinks: NavItem[] = [
-  { label: "Locations", href: "/#locations" },
-  { label: "Reviews", href: "/#reviews" },
-];
+
+// Services mega menu: services, then company pages, then a booking call to action.
+export const megaMenu = {
+  services: catalog.map((service) => ({ id: service.id, label: service.menuLabel, note: service.summary, href: servicePath(service) })),
+  company: [
+    { label: "About Us", note: "Who we are and how we work", href: "/about" },
+    { label: "In The News", note: "Our blog: tint news and tips", href: "/inspiration" },
+    { label: "Packages", note: "Compare the four film tiers", href: "/#packages" },
+  ],
+};
 
 export const cta = {
   quote: { label: "Get a Free Quote", href: "/#quote" },
@@ -132,6 +136,9 @@ export const locations = shops.map((shop) => ({
   hours: shop.hours as string,
   image: shopImages[shop.id],
   directions: directionsUrl(shop),
+  googleDirections: googleDirectionsUrl(shop),
+  appleMaps: appleMapsUrl(shop),
+  address: addressLine(shop),
 }));
 
 export const legalLinks = [
@@ -164,7 +171,7 @@ export const quoteForm = {
   success: "Thanks! Your request is in. We'll call or text to confirm your appointment and pricing.",
 };
 
-// Booking hours (weekdays, hourly 8 AM to 4 PM start times, Arizona time) live in lib/bookings/hours.ts.
+// Shop hours live in lib/business/profile.ts. Online booking times (weekdays, 9 AM to 3 PM start times) live in lib/bookings/hours.ts.
 
 export const footer = {
   blurb: "Certified XPEL window film for vehicles, homes and businesses across the East Valley.",

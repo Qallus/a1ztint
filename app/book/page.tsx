@@ -14,8 +14,17 @@ export default async function BookPage({ searchParams }: { searchParams: Promise
   const service = tier ? "automotive" : String(query.service ?? "");
   return (
     <PageShell>
-      <PageHero eyebrow="Book" title="Request an appointment" intro={`Pick a service, a shop and a weekday time. Prefer to talk? Call or text ${contact.phoneDisplay}.`} />
-      <div className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+      <PageHero eyebrow="Book" title="Request an appointment" intro={
+          <>
+            <p>Pick a service, a shop and a weekday time. Prefer to talk?</p>
+            <p className="mt-1">
+              Call or text{" "}
+              <a href={contact.tel} className="whitespace-nowrap font-semibold text-[var(--a1z-text)] hover:text-[var(--a1z-accent)]">{contact.phoneDisplay}</a>
+            </p>
+          </>
+        }
+      />
+      <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
         <BookingForm
           initialService={serviceById(service)?.name}
           initialLocation={locations.find((shop) => shop.id === query.location)?.name}

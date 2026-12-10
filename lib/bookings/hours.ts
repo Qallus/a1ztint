@@ -1,11 +1,15 @@
 // The one set of booking hours for the website, the customer portal and the dashboard.
-// Working default until the owner confirms: weekdays, hourly start times 8:00 AM to 4:00 PM, Arizona time.
+// The shops are open Monday to Friday, 9 a.m. to 4 p.m. Online booking offers hourly start times from 9 a.m. to 3 p.m.,
+// so the last appointment starts an hour before closing. Weekends are by appointment only: customers call or text.
 // Pure functions with no imports, so the browser, the server and the tests share them.
 
 export const TIMEZONE = 'America/Phoenix'; // Arizona: UTC-7 all year, no daylight saving time.
-export const SLOT_HOURS = [8, 9, 10, 11, 12, 13, 14, 15, 16];
+export const SLOT_HOURS = [9, 10, 11, 12, 13, 14, 15];
+/** Closing time (4 p.m.), one hour after the last start. */
+export const CLOSING_HOUR = 16;
 export const MAX_DAYS_AHEAD = 90;
-export const HOURS_LABEL = 'Monday to Friday, 8:00 AM to 4:00 PM start times, Arizona time';
+export const HOURS_LABEL = 'Monday to Friday, 9:00 AM to 3:00 PM start times, Arizona time. Weekends by appointment only: call or text us';
+export const WEEKEND_MESSAGE = 'Weekends are by appointment only. Call or text us to set one up.';
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -34,7 +38,7 @@ export function dateProblem(date: string, now = Date.now()): string | null {
   const today = arizonaToday(now);
   if (date < today) return 'Choose a date in the future.';
   if (date > addDays(today, MAX_DAYS_AHEAD)) return `Appointments can be booked up to ${MAX_DAYS_AHEAD} days ahead.`;
-  if (isWeekend(date)) return 'We book appointments Monday to Friday.';
+  if (isWeekend(date)) return WEEKEND_MESSAGE;
   return null;
 }
 

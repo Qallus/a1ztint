@@ -46,9 +46,9 @@ export function GoogleBusinessPage({services,indexingEnabled}:{services:ServiceL
    </section>
    <div className="gbp-column">
     <section className="gbp-card" aria-labelledby="gbp-hours">
-     <header><h2 id="gbp-hours">Hours</h2><p>Not confirmed yet. Ask the owner.</p></header>
-     <Row label="Monday – Friday" value={business.hours.summary} copy={false}/>
-     <Row label="Saturday and Sunday" value={business.hours.summary} copy={false}/>
+     <header><h2 id="gbp-hours">Hours</h2><p>Confirmed by the owner. Both shops keep the same hours.</p></header>
+     <Row label="Monday – Friday" value={business.hours.weekdays}/>
+     <Row label="Saturday and Sunday" value={business.hours.weekends} hint="In Google, mark weekends closed and mention appointments in the description."/>
     </section>
     <section className="gbp-card" aria-labelledby="gbp-readiness">
      <header><h2 id="gbp-readiness">Readiness</h2><p>Website work that is done, and what’s left in Google.</p></header>
