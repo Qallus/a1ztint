@@ -114,15 +114,20 @@ export const services = catalog.map((service) => ({ ...service, href: servicePat
 
 // Homepage service cards: the three services plus a marine card. Marine has no service page or booking option yet,
 // so it links to the quote form. CONFIRM A1Z offers marine film and may use the XPEL photo before going live.
+// Short card versions of each service's benefits (the service pages keep the full wording).
+const cardBenefits: Record<string, string[]> = {
+  automotive: ["Eliminate Glare", "Reduce Temps", "UV Protection", "Improve Privacy"],
+  residential: ["Less Heat", "Less Glare", "Slows Fading", "Privacy"],
+  commercial: ["Less Heat", "Screen Glare", "Uniform Look", "Privacy"],
+};
 export const homeCards = [
   ...services.map((service) => ({
     id: service.id as string,
     name: service.name,
     summary: service.summary,
     body: service.body,
-    benefits: service.benefits,
+    benefits: cardBenefits[service.id] ?? service.benefits,
     href: service.href,
-    linkLabel: "Learn more",
     image: service.cardImage ?? { src: service.image.src, alt: service.image.alt },
     tone: service.cardImage ? undefined : service.image.tone,
     credit: service.cardImage ? undefined : service.image.credit,
@@ -132,9 +137,8 @@ export const homeCards = [
     name: "Marine Film",
     summary: "Boats and watercraft",
     body: "Film for your boat, to help with sun and wear out on the water.",
-    benefits: ["Boats and watercraft", "Helps with sun and wear", "Ask what fits your boat", "Quotes by call or text"],
+    benefits: ["Boats", "Watercraft", "Sun & Wear", "Call or Text"],
     href: "/contact?topic=quote#message",
-    linkLabel: "Ask about marine film",
     image: { src: "/a1z/hero/marine-poster.jpg", alt: "Installer applying clear film to the hull of a boat on a trailer" },
     tone: undefined as string | undefined,
     credit: undefined as { name: string; href: string } | undefined,

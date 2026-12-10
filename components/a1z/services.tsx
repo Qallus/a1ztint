@@ -66,31 +66,35 @@ export function Services() {
             key={card.id}
             className="flex w-[calc((100%-1.5rem)/1.5)] shrink-0 snap-start sm:w-[calc((100%-3rem)/2.5)] lg:w-[calc((100%-4.5rem)/3.5)]"
           >
-            <article className="flex w-full flex-col overflow-hidden rounded-[var(--a1z-radius)] border border-[var(--a1z-line)] bg-[var(--a1z-surface)]">
-              <div className="relative aspect-[16/10]">
+            <article className="group relative flex w-full flex-col overflow-hidden rounded-xl border border-[var(--a1z-line)] bg-[var(--a1z-surface)] shadow-sm transition-[border-color,box-shadow] hover:border-[var(--a1z-muted)] hover:shadow-md has-[>a:focus-visible]:ring-2 has-[>a:focus-visible]:ring-[var(--a1z-accent)]">
+              {/* The whole card is one link, laid over everything; the photo credit sits above it. */}
+              <a href={card.href} aria-label={card.name} className="absolute inset-0 z-[5] rounded-xl focus-visible:outline-none" />
+              {/* Photo with a dark overlay; the eyebrow and title sit on its top section. */}
+              <div className="relative aspect-[16/11]">
                 <Image src={card.image.src} alt={card.image.alt} fill sizes="(min-width: 1024px) 30vw, (min-width: 640px) 40vw, 66vw" className={cn("object-cover", card.tone)} />
+                <div aria-hidden className="absolute inset-0 bg-gradient-to-b from-black/75 via-black/35 to-black/10" />
+                <div className="absolute inset-x-0 top-0 p-5">
+                  <p className="inline-block rounded-full bg-black/90 px-2.5 py-0.5 text-xs font-normal text-white">{card.summary}</p>
+                  <h3 className="a1z-display mt-2 text-2xl leading-tight text-white [text-shadow:0_1px_8px_rgb(0_0_0/0.45)]">
+                    {card.name}
+                  </h3>
+                </div>
                 {card.credit && (
-                  <a href={card.credit.href} target="_blank" rel="noopener noreferrer" className="absolute bottom-1.5 right-2 rounded bg-black/50 px-1.5 text-[10px] text-white/80 hover:text-white">
+                  <a href={card.credit.href} target="_blank" rel="noopener noreferrer" className="absolute bottom-1.5 right-2 z-10 rounded bg-black/50 px-1.5 text-[10px] text-white/80 hover:text-white">
                     Photo: {card.credit.name} / Unsplash
                   </a>
                 )}
               </div>
-              <div className="flex flex-1 flex-col p-6">
-                <p className="text-sm font-semibold text-[var(--a1z-muted)]">{card.summary}</p>
-                <h3 className="a1z-display mt-1 text-2xl"><a href={card.href} className="hover:text-[var(--a1z-accent)]">{card.name}</a></h3>
-                <p className="mt-3 text-[var(--a1z-muted)]">{card.body}</p>
-                {/* One benefit per row, so none wraps into a narrow second column. */}
-                <ul className="mt-5 space-y-2 text-sm">
+              <div className="flex flex-1 flex-col px-3.5 py-3 sm:px-4 sm:py-3.5">
+                {/* Short benefits in two columns. Keep each one to about 15 characters so it stays on one line. */}
+                <ul className="grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] text-[var(--a1z-text)] xl:gap-x-3 xl:text-xs">
                   {card.benefits.map((benefit) => (
-                    <li key={benefit} className="flex items-start gap-2">
-                      <Check className="mt-0.5 h-4 w-4 shrink-0 text-[var(--a1z-accent)]" aria-hidden />
+                    <li key={benefit} className="flex items-start gap-1.5 sm:whitespace-nowrap">
+                      <Check className="mt-px h-3 w-3 shrink-0 xl:h-3.5 xl:w-3.5" aria-hidden />
                       {benefit}
                     </li>
                   ))}
                 </ul>
-                <a href={card.href} className="mt-auto inline-flex items-center gap-1 pt-6 font-bold text-[var(--a1z-accent)] hover:underline" aria-label={`${card.linkLabel}: ${card.name}`}>
-                  {card.linkLabel} <ArrowRight className="h-4 w-4" aria-hidden />
-                </a>
               </div>
             </article>
           </li>

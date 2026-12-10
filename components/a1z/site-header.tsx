@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
-import { ArrowRight, Building2, Car, ChevronDown, Clock, Home, Layers, Menu, Newspaper, Phone, Users, X } from "lucide-react";
+import { ArrowRight, BadgeCheck, Building2, Car, ChevronDown, Clock, Home, Layers, Menu, Newspaper, Phone, Users, X } from "lucide-react";
 import { business } from "@/lib/business/profile";
 import { cn } from "@/lib/layeredfx/utils";
-import { announcement, contact, cta, megaMenu, nav } from "./data";
+import { announcement, contact, cta, hero, megaMenu, nav } from "./data";
 import { Logo } from "./logo";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -117,12 +117,18 @@ export function SiteHeader() {
 
   return (
     <header className="sticky top-0 z-40">
-      <a
-        href={announcement.href}
-        className="block bg-[var(--a1z-accent)] px-4 py-2 text-center text-sm font-bold text-[var(--a1z-accent-ink)] hover:underline"
-      >
-        {announcement.text} &rarr;
-      </a>
+      {/* Top bar: the XPEL dealer badge and the announcement, side by side in the centre. Phones show the announcement only. */}
+      <div className="bg-[var(--a1z-accent)] text-sm text-white">
+        <div className="mx-auto flex max-w-6xl items-center justify-center gap-3 px-4 py-2 sm:px-6">
+          <p className="hidden items-center gap-1.5 font-semibold sm:inline-flex">
+            <BadgeCheck className="h-4 w-4" aria-hidden /> {hero.badge}
+          </p>
+          <span aria-hidden className="hidden opacity-60 sm:inline">|</span>
+          <a href={announcement.href} className="font-bold hover:underline">
+            {announcement.text} &rarr;
+          </a>
+        </div>
+      </div>
 
       <div
         ref={megaWrap}

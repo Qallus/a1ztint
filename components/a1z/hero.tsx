@@ -1,11 +1,11 @@
 "use client";
 
-// Homepage hero: four video slides, 75% of the screen height, with a parallax background.
+// Homepage hero: four video slides, 50% of the screen height, with a parallax background.
 // Each video plays once, then the next slide starts. A slide whose video can't play shows its poster for 9 seconds.
 // Only the slide on screen loads its video. With "reduce motion" turned on, posters show and nothing moves
 // until the visitor picks a slide. The pause button stops the video and the slide change (WCAG 2.2.2).
 import { useEffect, useRef, useState } from "react";
-import { BadgeCheck, Pause, Play, Star } from "lucide-react";
+import { Pause, Play, Star } from "lucide-react";
 import { cn } from "@/lib/layeredfx/utils";
 import { cta, hero, rating } from "./data";
 
@@ -97,7 +97,7 @@ export function Hero() {
   const showVideo = !reduced && !failed[slide.id];
 
   return (
-    <section ref={sectionRef} aria-labelledby="a1z-hero-title" aria-roledescription="carousel" className="a1z-force-dark relative isolate flex h-[75vh] min-h-[560px] items-end overflow-hidden bg-[var(--a1z-bg)]">
+    <section ref={sectionRef} aria-labelledby="a1z-hero-title" aria-roledescription="carousel" className="a1z-force-dark relative isolate flex h-[50vh] min-h-[530px] sm:min-h-[520px] items-end overflow-hidden bg-[var(--a1z-bg)]">
       <h1 id="a1z-hero-title" className="sr-only">{hero.title}</h1>
 
       {/* Background: the current slide's video, or its poster. Taller than the hero so the parallax never shows an edge. */}
@@ -130,7 +130,14 @@ export function Hero() {
       </div>
       <div aria-hidden className="absolute inset-0 -z-10 bg-[rgb(var(--a1z-bg-rgb)/0.55)] lg:bg-transparent lg:bg-gradient-to-r lg:from-[rgb(var(--a1z-bg-rgb)/0.85)] lg:via-[rgb(var(--a1z-bg-rgb)/0.45)] lg:to-[rgb(var(--a1z-bg-rgb)/0.15)]" />
 
-      <div className="mx-auto w-full max-w-6xl px-4 pb-10 pt-24 sm:px-6 sm:pb-14">
+      <div className="mx-auto w-full max-w-6xl px-4 pb-8 pt-20 sm:px-6 sm:pb-10">
+        {/* Google rating, above the slide text. It stays put while the slides change. */}
+        <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-[rgb(var(--a1z-surface-rgb)/0.70)] px-3 py-1.5 text-sm font-normal text-white">
+          <span className="flex text-[#f5b301]" aria-hidden>
+            {Array.from({ length: 5 }, (_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}
+          </span>
+          {rating.stars} from {rating.count} {rating.source} reviews
+        </p>
         <div
           key={slide.id}
           role="group"
@@ -142,26 +149,15 @@ export function Hero() {
           <h2 className="a1z-display mt-3 text-5xl text-white sm:text-6xl lg:text-7xl">{slide.headline}</h2>
           <p className="mt-4 max-w-xl text-lg text-white/85">{slide.subhead}</p>
           <div className="mt-7 flex flex-col gap-3 sm:flex-row">
-            <a href={slide.cta.href} className="a1z-btn a1z-btn-primary h-12 !px-6 !text-base">{slide.cta.label}</a>
+            <a href={slide.cta.href} className="a1z-btn a1z-btn-primary h-12 !px-6 !text-base !text-white">{slide.cta.label}</a>
             <a href={cta.quote.href} className="a1z-btn a1z-btn-ghost h-12 bg-[rgb(var(--a1z-bg-rgb)/0.55)] !px-6 !text-base">{cta.quote.label}</a>
           </div>
         </div>
 
-        <ul className="mt-8 flex flex-wrap gap-2 text-sm font-semibold">
-          <li className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[rgb(var(--a1z-surface-rgb)/0.70)] px-3 py-1.5">
-            <BadgeCheck className="h-4 w-4 text-[var(--a1z-accent)]" aria-hidden />
-            {hero.badge}
-          </li>
-          <li className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-[rgb(var(--a1z-surface-rgb)/0.70)] px-3 py-1.5">
-            <span className="flex text-[var(--a1z-accent)]" aria-hidden>
-              {Array.from({ length: 5 }, (_, i) => <Star key={i} className="h-4 w-4 fill-current" />)}
-            </span>
-            {rating.stars} from {rating.count} {rating.source} reviews
-          </li>
-        </ul>
 
         {/* Slide controls: a dot for each slide; the current one stretches into a progress bar. */}
-        <div className="mt-8 flex items-center gap-4">
+        <div className="mt-6 flex items-center">
+          <div className="flex items-center gap-4">
           <div className="flex items-center gap-2">
             {slides.map((item, i) => {
               const active = i === index;
@@ -192,6 +188,7 @@ export function Hero() {
               {paused ? <Play className="h-4 w-4" aria-hidden /> : <Pause className="h-4 w-4" aria-hidden />}
             </button>
           )}
+          </div>
         </div>
       </div>
     </section>
