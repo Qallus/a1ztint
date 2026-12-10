@@ -23,7 +23,7 @@ export default async function Page({ params }: Props) {
   if (!post) notFound();
   return (
     <PageShell>
-      <PageHero eyebrow={post.categories.join(" / ") || "Blog"} title={post.title} intro={post.excerpt || undefined} />
+      <PageHero eyebrow={post.categories.join(" / ") || "In The News"} title={post.title} intro={post.excerpt || undefined} />
       <article className="mx-auto max-w-3xl px-4 py-12 sm:px-6">
         {post.published_at && (
           <time dateTime={post.published_at} className="text-sm text-[var(--a1z-muted)]">

@@ -299,6 +299,26 @@ test('add-ons and deposit: known add-ons only, automotive only, deposit is a yes
  assert.equal(model.bookingVariables(plain,'http://localhost').deposit,'No');
 });
 
+test('product options: picked vehicle windows, or measured windows with how high up they are',async()=>{
+ const {vehicleSqFt,totalPaneSqFt}=await import(services);
+ const car=model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['back-glass','front-sides','front-sides']}}));
+ assert.deepEqual(car.product_options,{kind:'vehicle',windows:['front-sides','back-glass']},'known windows, in diagram order, no repeats');
+ assert.equal(model.newPublicBooking(input()).product_options,null,'optional');
+ assert.equal(statusOf(()=>model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['roof']}}))),400);
+ assert.equal(statusOf(()=>model.newPublicBooking(input({productOptions:{kind:'panes',panes:[{width:36,height:48,count:1,access:'ground'}]}}))),400,'a vehicle request cannot send window sizes');
+ const home=input({serviceId:'residential',propertyType:'Home',vehicleYear:'',vehicleMake:'',vehicleModel:'',filmTier:''});
+ const ok=model.newPublicBooking({...home,productOptions:{kind:'panes',panes:[{width:36,height:48,count:2,access:'ladder'},{width:'60.1',height:72,count:1,access:'lift'}]}});
+ assert.deepEqual(ok.product_options.panes,[{width:36,height:48,count:2,access:'ladder'},{width:60,height:72,count:1,access:'lift'}]);
+ assert.equal(totalPaneSqFt(ok.product_options.panes),54);
+ assert.match(model.bookingVariables(ok,'http://localhost').windows,/2 × 36" × 48" \(Needs a ladder\).*Total 54 sq ft/);
+ assert.ok(model.requestSummary(ok).some(([label])=>label==='Windows'));
+ for(const pane of [{width:0,height:48,count:1,access:'ground'},{width:36,height:400,count:1,access:'ground'},{width:36,height:48,count:1.5,access:'ground'},{width:36,height:48,count:1,access:'roof'}])
+  assert.equal(statusOf(()=>model.newPublicBooking({...home,productOptions:{kind:'panes',panes:[pane]}})),400,JSON.stringify(pane));
+ assert.equal(statusOf(()=>model.newPublicBooking({...home,productOptions:{kind:'panes',panes:Array(31).fill({width:1,height:1,count:1,access:'ground'})}})),400);
+ // Vehicle glass sizes are unknown until the owner measures them, so no square footage is shown.
+ assert.equal(vehicleSqFt('Car',['front-sides']),null);
+});
+
 test('the database add-on list matches the add-on catalog',async()=>{
  const {addons,deposit}=await import(services);
  const sql=readFileSync(new URL('../supabase/migrations/20261203000000_a1z_booking_fields.sql',import.meta.url),'utf8');

@@ -23,3 +23,18 @@ export function servicePath(service: Pick<ServiceInfo, 'id'>): string;
 export function bookingSlugForChoice(name: string): string | undefined;
 export function serviceIdForChoice(name: string): string | undefined;
 export const vehicleTypes: string[];
+
+export type VehicleWindowId = 'front-sides' | 'rear-sides' | 'quarters' | 'back-glass';
+export const vehicleWindows: {id: VehicleWindowId; name: string}[];
+export const defaultVehicleWindows: VehicleWindowId[];
+export const vehicleGlassSqFt: Record<string, Record<string, number | null>>;
+export function vehicleSqFt(vehicleType: string, ids: string[]): number | null;
+export type WindowAccessId = 'ground' | 'ladder' | 'lift';
+export const windowAccess: {id: WindowAccessId; name: string; note: string}[];
+export const PANE_LIMITS: {rows: number; inches: number; count: number};
+export type Pane = {width: number; height: number; count: number; access: WindowAccessId};
+export type ProductOptions = {kind: 'vehicle'; windows: VehicleWindowId[]} | {kind: 'panes'; panes: Pane[]};
+export function paneSqFt(pane: Pick<Pane, 'width' | 'height' | 'count'>): number;
+export function totalPaneSqFt(panes: Pick<Pane, 'width' | 'height' | 'count'>[]): number;
+export function productOptions(raw: unknown, options: {vehicle: boolean}): ProductOptions | null;
+export function productOptionsText(options: ProductOptions | null | undefined): string;

@@ -110,7 +110,7 @@ export function BookingPicker({
                 type="button"
                 disabled={closed}
                 aria-pressed={selected}
-                aria-label={`${label}${isWeekend(value) ? ", closed" : ""}`}
+                aria-label={`${label}${isWeekend(value) ? ", by appointment only: call or text" : ""}`}
                 onClick={() => { onDate(value); onTime(""); }}
                 className={cn(
                   "h-10 rounded-lg text-sm font-semibold transition-colors",

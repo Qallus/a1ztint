@@ -4,7 +4,7 @@ import {OperationError} from '@/lib/operations/engine.mjs';
 import {appointmentBySlug, BOOKING_TIMEZONE, type AppointmentOption} from '@/lib/bookings/catalog';
 import {MAX_DAYS_AHEAD as PUBLIC_DAYS_AHEAD, slotProblem, slotStart} from '@/lib/bookings/hours';
 import {business, locations} from '@/lib/business/profile';
-import {addonById, filmTiers, services, unsure} from '@/lib/services/catalog.mjs';
+import {addonById, filmTiers, productOptions, productOptionsText, services, unsure, type ProductOptions} from '@/lib/services/catalog.mjs';
 import type {TintDetails} from '@/lib/operations/types';
 
 export const BOOKING_STATUSES = ['pending', 'confirmed', 'rescheduled', 'canceled', 'completed', 'no_show', 'follow_up_needed', 'awaiting_payment', 'awaiting_deposit', 'awaiting_customer_info', 'awaiting_approval'] as const;
@@ -18,6 +18,8 @@ export type Booking = {
   location_id: string; service_id: string; property_type: string; film_tier: string | null; vehicle_year: number | null; vehicle_make: string; vehicle_model: string;
   // Optional extras (automotive only) and whether the customer wants to pay a deposit. No payment is taken by the app.
   addons: string[]; deposit_requested: boolean;
+  // Which vehicle windows, or the window sizes and heights for a home or business. Null when not given.
+  product_options: ProductOptions | null;
 };
 export type CustomerBooking = Omit<Booking, 'internal_notes' | 'assigned_staff_id' | 'history'> & {minutes: number; location: string; can_change: boolean};
 
@@ -55,7 +57,7 @@ export const serviceName = (id: string) => id === unsure.id ? unsure.name : serv
 export const filmTierName = (id: string | null) => (id && filmTiers.find(tier => tier.id === id)?.name) || '';
 export const vehicleText = (b: Pick<Booking, 'vehicle_year' | 'vehicle_make' | 'vehicle_model'>) => [b.vehicle_year, b.vehicle_make, b.vehicle_model].filter(Boolean).join(' ');
 
-type Details = Pick<Booking, 'location_id' | 'service_id' | 'property_type' | 'film_tier' | 'vehicle_year' | 'vehicle_make' | 'vehicle_model' | 'addons' | 'deposit_requested'> & {appointment: AppointmentOption};
+type Details = Pick<Booking, 'location_id' | 'service_id' | 'property_type' | 'film_tier' | 'vehicle_year' | 'vehicle_make' | 'vehicle_model' | 'addons' | 'deposit_requested' | 'product_options'> & {appointment: AppointmentOption};
 export const addonNames = (ids: readonly string[] | null | undefined) => (ids ?? []).map(id => addonById(id)?.name ?? id).join(', ');
 /**
  * Validates the request details sent by a form. Vehicle year, make and model are required for automotive tint
@@ -94,17 +96,24 @@ export function requestDetails(body: Record<string, unknown>, {vehicleRequired}:
   if (rawAddons.length && !automotive) throw new OperationError('Add-ons are for automotive tint.', 400);
   const deposit = body.depositRequested === undefined || body.depositRequested === null ? false : body.depositRequested;
   if (typeof deposit !== 'boolean') throw new OperationError('Invalid deposit choice.', 400);
-  return {appointment: type, location_id: locationId, service_id: serviceId, property_type: propertyType, film_tier: tier || null, vehicle_year: year, vehicle_make: make, vehicle_model: model, addons: [...new Set(rawAddons as string[])], deposit_requested: deposit};
+  let options: ProductOptions | null;
+  try {
+    options = productOptions(body.productOptions, {vehicle: hasVehicle});
+  } catch (error) {
+    throw new OperationError(error instanceof Error ? error.message : 'Invalid window details.', 400);
+  }
+  return {appointment: type, location_id: locationId, service_id: serviceId, property_type: propertyType, film_tier: tier || null, vehicle_year: year, vehicle_make: make, vehicle_model: model, addons: [...new Set(rawAddons as string[])], deposit_requested: deposit, product_options: options};
 }
 
 /** Short, readable summary of the request details for the dashboard, leads and emails. */
-export function requestSummary(b: Pick<Booking, 'location_id' | 'service_id' | 'property_type' | 'film_tier' | 'vehicle_year' | 'vehicle_make' | 'vehicle_model'> & Partial<Pick<Booking, 'addons' | 'deposit_requested'>>) {
+export function requestSummary(b: Pick<Booking, 'location_id' | 'service_id' | 'property_type' | 'film_tier' | 'vehicle_year' | 'vehicle_make' | 'vehicle_model'> & Partial<Pick<Booking, 'addons' | 'deposit_requested' | 'product_options'>>) {
   return [
     ['Location', locationById(b.location_id)?.name ?? b.location_id],
     ['Service', serviceName(b.service_id)],
     ['Vehicle or property', b.property_type],
     ['Vehicle', vehicleText(b)],
     ['Film tier', filmTierName(b.film_tier) || (b.service_id === 'automotive' ? 'Help me choose' : '')],
+    ['Windows', productOptionsText(b.product_options)],
     ['Add-ons', addonNames(b.addons)],
     ['Deposit', b.deposit_requested ? 'Wants to pay a deposit (not collected yet)' : ''],
   ].filter(([, value]) => value) as [string, string][];
@@ -225,9 +234,9 @@ export function staffUpdate(booking: Booking, body: Record<string, unknown>, mem
 /** Appointment fields copied onto a lead when a booking is linked to Leads or Pipeline. */
 export type OperationsBooking = {id: string; title: string; startTime: string; endTime: string; status: string; location: string; firstName: string; lastName: string; email: string; phone: string; company: string; notes: string; createdAt: string; details: string; tint: TintDetails};
 export type BookingLike = {id: string; title: string; start_time: string; end_time: string; status: string; location_type: string; customer_first_name: string | null; customer_last_name: string | null; customer_email: string | null; customer_phone: string | null; company_name: string | null; customer_notes: string | null; created_at?: string}
-  & Partial<Pick<Booking, 'location_id' | 'service_id' | 'property_type' | 'film_tier' | 'vehicle_year' | 'vehicle_make' | 'vehicle_model' | 'addons' | 'deposit_requested'>>;
+  & Partial<Pick<Booking, 'location_id' | 'service_id' | 'property_type' | 'film_tier' | 'vehicle_year' | 'vehicle_make' | 'vehicle_model' | 'addons' | 'deposit_requested' | 'product_options'>>;
 export function operationsBooking(booking: BookingLike): OperationsBooking {
-  const details = booking.location_id ? requestSummary({location_id: booking.location_id, service_id: booking.service_id || '', property_type: booking.property_type || '', film_tier: booking.film_tier ?? null, vehicle_year: booking.vehicle_year ?? null, vehicle_make: booking.vehicle_make || '', vehicle_model: booking.vehicle_model || '', addons: booking.addons ?? [], deposit_requested: booking.deposit_requested ?? false}) : [];
+  const details = booking.location_id ? requestSummary({location_id: booking.location_id, service_id: booking.service_id || '', property_type: booking.property_type || '', film_tier: booking.film_tier ?? null, vehicle_year: booking.vehicle_year ?? null, vehicle_make: booking.vehicle_make || '', vehicle_model: booking.vehicle_model || '', addons: booking.addons ?? [], deposit_requested: booking.deposit_requested ?? false, product_options: booking.product_options ?? null}) : [];
   return {
     id: booking.id, title: booking.title, startTime: booking.start_time, endTime: booking.end_time, status: booking.status,
     location: booking.location_id ? locationById(booking.location_id)?.name ?? booking.location_id : human(booking.location_type),
@@ -270,7 +279,7 @@ export function bookingVariables(booking: Booking, origin: string): Record<strin
     appointment_type: booking.title, date: start.date, time: start.time, end_time: formatWhen(booking.end_time).time, duration: `${view.minutes} minutes`, location: view.location,
     service: serviceName(booking.service_id), property_type: booking.property_type || 'Not provided', vehicle: vehicleText(booking) || 'Not provided',
     film_tier: filmTierName(booking.film_tier) || (booking.service_id === 'automotive' ? 'Help me choose' : 'Not applicable'), shop: locationById(booking.location_id)?.name ?? 'To be confirmed',
-    addons: addonNames(booking.addons) || 'None', deposit: booking.deposit_requested ? 'Yes, wants to pay a deposit (not collected yet)' : 'No',
+    windows: productOptionsText(booking.product_options) || 'Not given', addons: addonNames(booking.addons) || 'None', deposit: booking.deposit_requested ? 'Yes, wants to pay a deposit (not collected yet)' : 'No',
     timezone: 'Arizona time', status: human(booking.status), reference: booking.id.slice(0, 8).toUpperCase(),
     manage_url: `${origin}/portal/bookings`, book_url: `${origin}/book`, admin_url: `${origin}/admin/bookings`,
   };

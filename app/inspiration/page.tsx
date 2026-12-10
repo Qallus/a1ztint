@@ -3,13 +3,13 @@ import { PageHero, PageShell } from "@/components/a1z/page-shell";
 import { publicPosts } from "@/lib/blog/server";
 
 export const dynamic = "force-dynamic";
-export const metadata = { title: "Blog | A1Z Tint", description: "Window tint news and tips from A1Z Tint.", alternates: { canonical: "/inspiration" } };
+export const metadata = { title: "In The News | A1Z Tint", description: "Window tint news and tips from A1Z Tint.", alternates: { canonical: "/inspiration" } };
 
 export default async function Page() {
   const posts = await publicPosts();
   return (
     <PageShell>
-      <PageHero eyebrow="Blog" title="News and tips" />
+      <PageHero eyebrow="Blog" title="In The News" intro="Window tint news and tips from A1Z Tint." />
       <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6">
         {posts.length ? (
           <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">

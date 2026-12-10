@@ -17,7 +17,7 @@ import {BOOKING_TEMPLATE_SLUGS, bookingTemplates, type BookingEmailEvent, type B
 
 export type BookingNotification = {id: string; appointment_id: string; channel: 'email'; notification_type: BookingNotificationType; recipient: string; status: 'sent' | 'failed' | 'skipped'; error_message: string | null; created_at: string};
 type LocalStore = {bookings: Booking[]; notifications: BookingNotification[]};
-const COLUMNS = 'id,appointment_type,title,location_type,start_time,end_time,timezone,status,customer_first_name,customer_last_name,customer_email,customer_phone,company_name,customer_notes,internal_notes,assigned_staff_id,source,history,revision,created_at,updated_at,location_id,service_id,property_type,film_tier,vehicle_year,vehicle_make,vehicle_model,addons,deposit_requested';
+const COLUMNS = 'id,appointment_type,title,location_type,start_time,end_time,timezone,status,customer_first_name,customer_last_name,customer_email,customer_phone,company_name,customer_notes,internal_notes,assigned_staff_id,source,history,revision,created_at,updated_at,location_id,service_id,property_type,film_tier,vehicle_year,vehicle_make,vehicle_model,addons,deposit_requested,product_options';
 export const DUPLICATE_MESSAGE = 'This booking was already received.';
 const siteOrigin = () => (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3000').replace(/\/$/, '');
 const stale = () => new OperationError('This appointment changed. Reload before trying again.', 409);
@@ -78,7 +78,7 @@ async function rest<T>(table: string, params: Record<string, string>, init: Requ
   return response.status === 204 || response.status === 201 && init.headers && JSON.stringify(init.headers).includes('return=minimal') ? (undefined as T) : response.json();
 }
 const iso = (value: string) => new Date(value).toISOString();
-const normalize = (row: Booking): Booking => ({...row, addons: Array.isArray(row.addons) ? row.addons : [], deposit_requested: row.deposit_requested === true, start_time: iso(row.start_time), end_time: iso(row.end_time), created_at: iso(row.created_at), updated_at: iso(row.updated_at), revision: Number(row.revision), vehicle_year: row.vehicle_year === null || row.vehicle_year === undefined ? null : Number(row.vehicle_year), history: Array.isArray(row.history) ? row.history : []});
+const normalize = (row: Booking): Booking => ({...row, addons: Array.isArray(row.addons) ? row.addons : [], deposit_requested: row.deposit_requested === true, product_options: row.product_options && typeof row.product_options === 'object' ? row.product_options : null, start_time: iso(row.start_time), end_time: iso(row.end_time), created_at: iso(row.created_at), updated_at: iso(row.updated_at), revision: Number(row.revision), vehicle_year: row.vehicle_year === null || row.vehicle_year === undefined ? null : Number(row.vehicle_year), history: Array.isArray(row.history) ? row.history : []});
 
 export async function createBooking(booking: Booking): Promise<Booking> {
   if (mode() === 'demo') return mutateLocal(store => {

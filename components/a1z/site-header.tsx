@@ -21,7 +21,7 @@ function MenuLink({ href, label, note, Icon, onPick }: { href: string; label: st
     <li>
       <Link href={href} onClick={onPick} className="flex items-start gap-3 rounded-lg px-2.5 py-2 transition-colors hover:bg-[var(--a1z-surface-2)] focus-visible:bg-[var(--a1z-surface-2)] focus-visible:outline-none">
         {/* Plain icon in the text colour: black in light mode, white in dark mode. */}
-        <Icon className="mt-0.5 h-5 w-5 shrink-0 text-[var(--a1z-text)]" aria-hidden />
+        <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--a1z-text)]" aria-hidden />
         <span>
           <span className="block text-sm font-semibold text-[var(--a1z-text)]">{label}</span>
           <span className="block text-xs text-[var(--a1z-muted)]">{note}</span>

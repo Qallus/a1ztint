@@ -18,6 +18,9 @@ alter table public.lfx_bookings
   -- The app does not take payments; the team follows up on deposits.
   add column addons text[] not null default '{}' check (cardinality(addons) <= 10 and addons <@ array['windshield', 'sun-strip', 'sunroof', 'film-removal']::text[]),
   add column deposit_requested boolean not null default false,
+  -- Product options, checked by the app (lib/services/catalog.mjs productOptions): which vehicle windows, or the
+  -- width, height, count and height-off-the-ground of each window for a home or business. Null when not given.
+  add column product_options jsonb check (product_options is null or (jsonb_typeof(product_options) = 'object' and product_options->>'kind' in ('vehicle', 'panes') and pg_column_size(product_options) <= 8000)),
   add constraint lfx_bookings_addons_automotive check (cardinality(addons) = 0 or service_id = 'automotive'),
   -- A film tier is only chosen for automotive tint.
   add constraint lfx_bookings_film_tier_automotive check (film_tier is null or service_id = 'automotive'),
