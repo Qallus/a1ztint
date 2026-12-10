@@ -98,7 +98,7 @@ export function requestDetails(body: Record<string, unknown>, {vehicleRequired}:
   if (typeof deposit !== 'boolean') throw new OperationError('Invalid deposit choice.', 400);
   let options: ProductOptions | null;
   try {
-    options = productOptions(body.productOptions, {vehicle: hasVehicle});
+    options = productOptions(body.productOptions, {vehicle: hasVehicle, tier: tier || null, vehicleType: propertyType});
   } catch (error) {
     throw new OperationError(error instanceof Error ? error.message : 'Invalid window details.', 400);
   }

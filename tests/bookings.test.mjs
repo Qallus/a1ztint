@@ -302,13 +302,24 @@ test('add-ons and deposit: known add-ons only, automotive only, deposit is a yes
 test('product options: picked vehicle windows, or measured windows with how high up they are',async()=>{
  const {vehicleSqFt,totalPaneSqFt}=await import(services);
  const car=model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['back-glass','front-sides','front-sides']}}));
- assert.deepEqual(car.product_options,{kind:'vehicle',windows:['front-sides','back-glass']},'known windows, in diagram order, no repeats');
+ assert.deepEqual(car.product_options,{kind:'vehicle',windows:['front-sides','back-glass'],line:null,front:null,rear:null},'known windows, in diagram order, no repeats');
+ // input() is a Truck with the nano ceramic package: XR Black or XR Blue, in the shades XPEL makes.
+ assert.equal(statusOf(()=>model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['quarters']}}))),400,'most pickups have no quarter windows');
+ const tinted=model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['front-sides','rear-sides'],line:'xr-black',front:35,rear:'15'}}));
+ assert.deepEqual([tinted.product_options.line,tinted.product_options.front,tinted.product_options.rear],['xr-black',35,15]);
+ assert.match(model.bookingVariables(tinted,'http://localhost').windows,/XPEL PRIME XR Black\. front 35% \(36% light, 59% heat rejected\)\. rear 15%/);
+ assert.equal(statusOf(()=>model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['back-glass'],line:'xr-blue',rear:20}}))),400,'XR Blue comes in 70 and 80 only');
+ assert.equal(statusOf(()=>model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['back-glass'],line:'xr-plus'}}))),400,'the line must belong to the chosen package');
+ assert.equal(statusOf(()=>model.newPublicBooking(input({filmTier:'',productOptions:{kind:'vehicle',windows:['back-glass'],line:'xr-black'}}))),400,'no line without a package');
  assert.equal(model.newPublicBooking(input()).product_options,null,'optional');
  assert.equal(statusOf(()=>model.newPublicBooking(input({productOptions:{kind:'vehicle',windows:['roof']}}))),400);
  assert.equal(statusOf(()=>model.newPublicBooking(input({productOptions:{kind:'panes',panes:[{width:36,height:48,count:1,access:'ground'}]}}))),400,'a vehicle request cannot send window sizes');
  const home=input({serviceId:'residential',propertyType:'Home',vehicleYear:'',vehicleMake:'',vehicleModel:'',filmTier:''});
  const ok=model.newPublicBooking({...home,productOptions:{kind:'panes',panes:[{width:36,height:48,count:2,access:'ladder'},{width:'60.1',height:72,count:1,access:'lift'}]}});
  assert.deepEqual(ok.product_options.panes,[{width:36,height:48,count:2,access:'ladder'},{width:60,height:72,count:1,access:'lift'}]);
+ const later=model.newPublicBooking({...home,productOptions:{kind:'panes',panes:[],filmType:'decorative',shade:'dark'}});
+ assert.equal(model.bookingVariables(later,'http://localhost').windows,'Measure on site. Film: Frosted or blackout, dark');
+ assert.equal(statusOf(()=>model.newPublicBooking({...home,productOptions:{kind:'panes',panes:[],filmType:'mirror'}})),400);
  assert.equal(totalPaneSqFt(ok.product_options.panes),54);
  assert.match(model.bookingVariables(ok,'http://localhost').windows,/2 × 36" × 48" \(Needs a ladder\).*Total 54 sq ft/);
  assert.ok(model.requestSummary(ok).some(([label])=>label==='Windows'));
@@ -317,6 +328,19 @@ test('product options: picked vehicle windows, or measured windows with how high
  assert.equal(statusOf(()=>model.newPublicBooking({...home,productOptions:{kind:'panes',panes:Array(31).fill({width:1,height:1,count:1,access:'ground'})}})),400);
  // Vehicle glass sizes are unknown until the owner measures them, so no square footage is shown.
  assert.equal(vehicleSqFt('Car',['front-sides']),null);
+});
+
+test('XPEL film data matches the spec sheet and the package tiers',async()=>{
+ const {xpelLines,tierLines,filmTiers,shadeInfo,AZ_FRONT_MIN_VLT}=await import(services);
+ for(const tier of filmTiers)assert.ok(tierLines[tier.id]?.length,`${tier.id} has an XPEL line`);
+ // Spot checks against XPEL PRIME USA Specification Sheet R0523.
+ assert.deepEqual(shadeInfo('xr-plus',30),{shade:30,vlt:31,tser:61,ir:96});
+ assert.deepEqual(shadeInfo('cs-black',88),{shade:88,vlt:86,tser:27,ir:35});
+ assert.deepEqual(xpelLines['xr-blue'].shades.map(r=>r[0]),[70,80]);
+ assert.equal(filmTiers.find(t=>t.id==='nano-ceramic').irRejection,'78%');
+ for(const line of Object.values(xpelLines))for(const [shade,vlt,tser,ir] of line.shades)assert.ok(shade>0&&vlt>0&&vlt<100&&tser>0&&tser<100&&ir>0&&ir<=100);
+ assert.equal(AZ_FRONT_MIN_VLT,30,'ARS 28-959.01: 33% plus or minus 3%');
+ for(const tier of filmTiers)assert.equal(tier.price,'[PRICE RANGE]','XPEL publishes no prices; the owner sets them');
 });
 
 test('the database add-on list matches the add-on catalog',async()=>{

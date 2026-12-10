@@ -6,7 +6,7 @@
 import { useId } from "react";
 import { Check, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/layeredfx/utils";
-import { PANE_LIMITS, paneSqFt, totalPaneSqFt, vehicleSqFt, vehicleWindows, windowAccess, type WindowAccessId } from "@/lib/services/catalog.mjs";
+import { AZ_FRONT_MIN_VLT, PANE_LIMITS, paneSqFt, shadeInfo, totalPaneSqFt, vehicleSqFt, vehicleWindows, windowAccess, windowsFor, xpelLines, XPEL_SOURCE, type WindowAccessId, type XpelLineId } from "@/lib/services/catalog.mjs";
 import { Input } from "./ui/input";
 
 /** Add-ons that are glass on the diagram. Film removal stays a plain checkbox. */
@@ -16,43 +16,58 @@ export const DIAGRAM_ADDONS = [
   { id: "sunroof", name: "Sunroof" },
 ];
 
-// Shapes on a 200 x 400 drawing, front of the vehicle at the top. Each part is a list of paths (left and right sides).
-const SHAPES: Record<string, string[]> = {
-  "sun-strip": ["M52 92 L148 92 L146 101 L54 101 Z"],
-  windshield: ["M54 104 L146 104 L136 144 L64 144 Z"],
-  sunroof: ["M76 168 H124 V214 H76 Z"],
-  "front-sides": ["M38 150 L56 146 L56 206 L38 208 Z", "M162 150 L144 146 L144 206 L162 208 Z"],
-  "rear-sides": ["M38 214 L56 212 L56 262 L38 262 Z", "M162 214 L144 212 L144 262 L162 262 Z"],
-  quarters: ["M38 268 L56 268 L56 292 L42 296 Z", "M162 268 L144 268 L144 292 L158 296 Z"],
-  "back-glass": ["M62 300 L138 300 L146 334 L54 334 Z"],
+// Top-down drawings on a 200 x 400 grid, front at the top. Side windows are drawn on the left and mirrored to the right.
+type Layout = { body: string; roof: [number, number, number, number]; wheels: number[]; bed?: boolean; shapes: Record<string, string>; sides: string[] };
+const WINDSHIELD = { "sun-strip": "M52 92 L148 92 L146 101 L54 101 Z", windshield: "M54 104 L146 104 L136 144 L64 144 Z" };
+const LAYOUTS: Record<string, Layout> = {
+  Car: {
+    body: "M88 20 H112 Q170 20 170 80 V320 Q170 380 112 380 H88 Q30 380 30 320 V80 Q30 20 88 20 Z", roof: [60, 146, 80, 150], wheels: [70, 300],
+    shapes: { ...WINDSHIELD, sunroof: "M76 168 H124 V214 H76 Z", "front-sides": "M38 150 L56 146 L56 206 L38 208 Z", "rear-sides": "M38 214 L56 212 L56 262 L38 262 Z", quarters: "M38 268 L56 268 L56 292 L42 296 Z", "back-glass": "M62 300 L138 300 L146 334 L54 334 Z" },
+    sides: ["front-sides", "rear-sides", "quarters"],
+  },
+  SUV: {
+    body: "M80 18 H120 Q170 18 170 70 V350 Q170 382 138 382 H62 Q30 382 30 350 V70 Q30 18 80 18 Z", roof: [60, 146, 80, 200], wheels: [70, 290],
+    shapes: { ...WINDSHIELD, sunroof: "M76 168 H124 V224 H76 Z", "front-sides": "M38 150 L56 146 L56 206 L38 208 Z", "rear-sides": "M38 214 L56 212 L56 268 L38 268 Z", quarters: "M38 274 L56 274 L56 338 L40 338 Z", "back-glass": "M62 352 L138 352 L142 370 L58 370 Z" },
+    sides: ["front-sides", "rear-sides", "quarters"],
+  },
+  Truck: {
+    body: "M74 18 H126 Q170 18 170 60 V372 Q170 382 160 382 H40 Q30 382 30 372 V60 Q30 18 74 18 Z", roof: [60, 146, 80, 104], wheels: [60, 300], bed: true,
+    shapes: { ...WINDSHIELD, sunroof: "M78 162 H122 V204 H78 Z", "front-sides": "M38 150 L56 146 L56 196 L38 198 Z", "rear-sides": "M38 204 L56 202 L56 244 L38 244 Z", "back-glass": "M64 254 L136 254 L134 264 L66 264 Z" },
+    sides: ["front-sides", "rear-sides"],
+  },
 };
+const layoutFor = (vehicleType: string) => LAYOUTS[vehicleType] ?? LAYOUTS.Car;
 
-function VehicleDiagram({ picked, onToggle, parts }: { picked: string[]; onToggle: (id: string) => void; parts: string[] }) {
+function VehicleDiagram({ vehicleType, picked, onToggle, parts }: { vehicleType: string; picked: string[]; onToggle: (id: string) => void; parts: string[] }) {
+  const layout = layoutFor(vehicleType);
+  const [rx, ry, rw, rh] = layout.roof;
+  const glass = (id: string, d: string, key: string, mirrored = false) => (
+    <path
+      key={key}
+      d={d}
+      transform={mirrored ? "translate(200 0) scale(-1 1)" : undefined}
+      onClick={() => onToggle(id)}
+      className="cursor-pointer transition-[fill,opacity] duration-150"
+      fill={picked.includes(id) ? "var(--a1z-accent)" : "var(--a1z-bg)"}
+      fillOpacity={picked.includes(id) ? 0.85 : 1}
+      stroke={picked.includes(id) ? "var(--a1z-accent)" : "var(--a1z-muted)"}
+      strokeWidth="1.5"
+    />
+  );
   return (
-    <svg viewBox="0 0 200 400" className="h-auto w-full max-w-[220px]" aria-hidden>
-      {/* Body, mirrors and wheels */}
-      <rect x="30" y="20" width="140" height="360" rx="58" fill="var(--a1z-surface-2)" stroke="var(--a1z-line)" strokeWidth="2" />
+    <svg viewBox="0 0 200 400" className="h-auto w-full max-w-[200px]" aria-hidden>
+      {layout.wheels.flatMap((y) => [22, 170].map((x) => <rect key={`${x}-${y}`} x={x} y={y} width="8" height="40" rx="3" fill="var(--a1z-line)" />))}
+      <path d={layout.body} fill="var(--a1z-surface-2)" stroke="var(--a1z-line)" strokeWidth="2" />
       <rect x="18" y="140" width="14" height="22" rx="5" fill="var(--a1z-surface-2)" stroke="var(--a1z-line)" strokeWidth="2" />
       <rect x="168" y="140" width="14" height="22" rx="5" fill="var(--a1z-surface-2)" stroke="var(--a1z-line)" strokeWidth="2" />
-      {[[22, 70], [170, 70], [22, 300], [170, 300]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="8" height="40" rx="3" fill="var(--a1z-line)" />)}
-      {/* Roof */}
-      <rect x="60" y="146" width="80" height="150" rx="10" fill="var(--a1z-surface)" stroke="var(--a1z-line)" strokeWidth="1.5" />
-      {/* Glass */}
-      {parts.map((id) =>
-        SHAPES[id]?.map((d) => (
-          <path
-            key={d}
-            d={d}
-            onClick={() => onToggle(id)}
-            className="cursor-pointer transition-[fill,opacity] duration-150"
-            fill={picked.includes(id) ? "var(--a1z-accent)" : "var(--a1z-bg)"}
-            fillOpacity={picked.includes(id) ? 0.85 : 1}
-            stroke={picked.includes(id) ? "var(--a1z-accent)" : "var(--a1z-muted)"}
-            strokeWidth="1.5"
-          />
-        )),
-      )}
-      <text x="100" y="14" textAnchor="middle" fontSize="11" fill="var(--a1z-muted)">FRONT</text>
+      <rect x={rx} y={ry} width={rw} height={rh} rx="10" fill="var(--a1z-surface)" stroke="var(--a1z-line)" strokeWidth="1.5" />
+      {layout.bed && <rect x="44" y="282" width="112" height="88" rx="4" fill="var(--a1z-bg)" stroke="var(--a1z-line)" strokeWidth="2" />}
+      {parts.flatMap((id) => {
+        const d = layout.shapes[id];
+        if (!d) return [];
+        return layout.sides.includes(id) ? [glass(id, d, `${id}-l`), glass(id, d, `${id}-r`, true)] : [glass(id, d, id)];
+      })}
+      <text x="100" y="12" textAnchor="middle" fontSize="11" fill="var(--a1z-muted)">FRONT</text>
     </svg>
   );
 }
@@ -87,20 +102,22 @@ export function VehicleWindowPicker({
   const toggle = (list: string[], id: string) => (list.includes(id) ? list.filter((item) => item !== id) : [...list, id]);
   const isAddon = (id: string) => DIAGRAM_ADDONS.some((addon) => addon.id === id);
   const onDiagram = (id: string) => (isAddon(id) ? onAddons(toggle(addons, id)) : onWindows(toggle(windows, id)));
-  const parts = [...vehicleWindows.map((item) => item.id), ...(showAddons ? DIAGRAM_ADDONS.map((addon) => addon.id) : [])];
+  const available = windowsFor(vehicleType);
+  const listed = vehicleWindows.filter((item) => available.includes(item.id));
+  const parts = [...available, ...(showAddons ? DIAGRAM_ADDONS.map((addon) => addon.id) : [])];
   const picked = [...windows, ...addons.filter(isAddon)];
   const sqft = vehicleSqFt(vehicleType, picked);
 
   return (
-    <div className="grid items-start gap-6 sm:grid-cols-[220px_minmax(0,1fr)]">
+    <div className="grid items-start gap-6 sm:grid-cols-[200px_minmax(0,1fr)]">
       <div className="flex justify-center rounded-xl border border-[var(--a1z-line)] p-4">
-        <VehicleDiagram picked={picked} onToggle={onDiagram} parts={parts} />
+        <VehicleDiagram vehicleType={vehicleType} picked={picked} onToggle={onDiagram} parts={parts} />
       </div>
       <div className="space-y-5">
         <fieldset>
           <legend className="mb-2 text-sm font-semibold">Side and back windows</legend>
           <div className="grid gap-2 sm:grid-cols-2">
-            {vehicleWindows.map((item) => (
+            {listed.map((item) => (
               <Toggle key={item.id} id={`window-${item.id}`} label={item.name} on={windows.includes(item.id)} onToggle={() => onWindows(toggle(windows, item.id))} />
             ))}
           </div>
@@ -211,3 +228,77 @@ export function PaneList({ rows, onChange, invalid }: { rows: PaneRow[]; onChang
     </div>
   );
 }
+
+/** A small pane of glass showing how dark a shade looks. */
+function Swatch({ vlt, blue }: { vlt: number; blue?: boolean }) {
+  return (
+    <span aria-hidden className="relative block h-8 w-12 shrink-0 overflow-hidden rounded-md border border-[var(--a1z-line)] bg-[linear-gradient(135deg,#dfe7ee_0%,#f8fafc_45%,#c9d4de_100%)]">
+      <span className="absolute inset-0" style={{ background: blue ? "rgb(24 64 120)" : "rgb(8 9 11)", opacity: Math.min(0.97, 1 - vlt / 100) }} />
+    </span>
+  );
+}
+
+/** Film colour for a package with more than one XPEL line (nano ceramic comes in black or blue). */
+export function ColourPicker({ lines, value, onChange }: { lines: XpelLineId[]; value: string; onChange: (line: XpelLineId) => void }) {
+  return (
+    <div role="radiogroup" aria-label="Film colour" className="grid gap-2 sm:grid-cols-2">
+      {lines.map((id) => {
+        const line = xpelLines[id];
+        const on = value === id;
+        return (
+          <button key={id} type="button" role="radio" aria-checked={on} onClick={() => onChange(id)}
+            className={cn("flex items-center gap-3 rounded-xl border p-3 text-left transition-colors", on ? "border-[var(--a1z-accent)] bg-[var(--a1z-surface-2)]" : "border-[var(--a1z-line)] hover:border-[var(--a1z-muted)]")}>
+            <Swatch vlt={line.color === "Blue" ? 45 : 30} blue={line.color === "Blue"} />
+            <span>
+              <span className="block text-sm font-semibold">{line.color} <span className="font-normal text-[var(--a1z-muted)]">· XPEL {line.name}</span></span>
+              <span className="block text-xs text-[var(--a1z-muted)]">{line.note}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Shade picker for one group of windows. Shows each shade's light and heat numbers from XPEL's spec sheet.
+ * For the front door windows it flags shades darker than Arizona allows without a medical exemption.
+ */
+export function ShadePicker({ id, label, line, value, onChange, front }: { id: string; label: string; line: XpelLineId; value: number | null; onChange: (shade: number | null) => void; front?: boolean }) {
+  const info = value === null ? null : shadeInfo(line, value);
+  const blue = xpelLines[line].color === "Blue";
+  return (
+    <fieldset>
+      <legend className="mb-2 text-sm font-semibold">{label}</legend>
+      <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2">
+        {xpelLines[line].shades.map(([shade, vlt, tser]) => {
+          const on = value === shade;
+          return (
+            <button key={shade} id={`${id}-${shade}`} type="button" role="radio" aria-checked={on} onClick={() => onChange(shade)}
+              aria-label={`${shade}% shade: ${vlt}% of light through, ${tser}% of heat rejected`}
+              className={cn("flex w-[88px] flex-col items-center gap-1.5 rounded-xl border p-2 transition-colors", on ? "border-[var(--a1z-accent)] bg-[var(--a1z-surface-2)]" : "border-[var(--a1z-line)] hover:border-[var(--a1z-muted)]")}>
+              <Swatch vlt={vlt} blue={blue} />
+              <span className="text-sm font-bold">{shade}%</span>
+            </button>
+          );
+        })}
+        <button type="button" role="radio" aria-checked={value === null} onClick={() => onChange(null)}
+          className={cn("flex w-[88px] flex-col items-center justify-center rounded-xl border p-2 text-center text-xs font-semibold transition-colors", value === null ? "border-[var(--a1z-accent)] bg-[var(--a1z-surface-2)]" : "border-[var(--a1z-line)] hover:border-[var(--a1z-muted)]")}>
+          Help me choose
+        </button>
+      </div>
+      <p className="mt-2 text-sm text-[var(--a1z-muted)]" aria-live="polite">
+        {info
+          ? <>Lets through <strong className="text-[var(--a1z-text)]">{info.vlt}%</strong> of light · rejects <strong className="text-[var(--a1z-text)]">{info.tser}%</strong> of solar heat · {info.ir}% infrared · 99% UV</>
+          : "Lower numbers are darker. We'll help you pick."}
+      </p>
+      {front && info && info.vlt < AZ_FRONT_MIN_VLT && (
+        <p role="note" className="mt-2 rounded-lg border border-[var(--a1z-accent)] px-3 py-2 text-sm">
+          Arizona allows front side window film that lets through about 33% of light (ARS 28-959.01). Darker front windows need a medical exemption. We&apos;ll go over this with you.
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+export const xpelSourceNote = `Light and heat numbers: ${XPEL_SOURCE}, measured on 3 mm glass.`;

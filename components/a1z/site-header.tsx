@@ -184,15 +184,22 @@ export function SiteHeader() {
                         <div className="flex flex-col border-l border-[var(--a1z-line)] bg-[var(--a1z-surface-2)] p-5">
                           <p className="font-bold">Book your install</p>
                           <p className="mt-1.5 text-xs leading-relaxed text-[var(--a1z-muted)]">Pick a service, a shop and a weekday time online. We confirm before anything is final.</p>
-                          <p className="mt-3 flex items-start gap-1.5 text-xs text-[var(--a1z-muted)]">
-                            <Clock className="mt-px h-3.5 w-3.5 shrink-0" aria-hidden /> {business.hours.summary}
-                          </p>
                           <div className="mt-auto pt-4">
                             <Link href="/book" onClick={closeMega} className="a1z-btn a1z-btn-primary w-full">
                               Book now <ArrowRight className="h-4 w-4" aria-hidden />
                             </Link>
                             <a href={contact.tel} className="mt-2 block text-center text-xs font-semibold text-[var(--a1z-muted)] hover:text-[var(--a1z-text)]">or call {contact.phoneDisplay}</a>
                           </div>
+                        </div>
+                        {/* Hours: one row across the whole menu. */}
+                        <div className="col-span-3 flex items-center justify-between gap-4 border-t border-[var(--a1z-line)] bg-[var(--a1z-surface-2)] px-6 py-3 text-xs text-[var(--a1z-muted)]">
+                          <p className="flex items-center gap-2">
+                            <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden />
+                            <span><strong className="font-semibold text-[var(--a1z-text)]">Mon–Fri</strong> {business.hours.weekdays}</span>
+                            <span aria-hidden>·</span>
+                            <span><strong className="font-semibold text-[var(--a1z-text)]">Weekends</strong> by appointment only</span>
+                          </p>
+                          <Link href="/contact" onClick={closeMega} className="font-semibold hover:text-[var(--a1z-text)]">Contact us</Link>
                         </div>
                       </div>
                     </div>

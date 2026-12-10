@@ -9,8 +9,8 @@ import { CheckCircle2 } from "lucide-react";
 import { cn } from "@/lib/layeredfx/utils";
 import { BookingPicker } from "./booking-picker";
 import { slotProblem, TIMEZONE } from "@/lib/bookings/hours";
-import { addons as addonList, defaultVehicleWindows, deposit as depositInfo, filmTiers, productOptionsText, serviceIdForChoice, vehicleTypes, type ProductOptions, type VehicleWindowId } from "@/lib/services/catalog.mjs";
-import { DIAGRAM_ADDONS, newPane, PaneList, paneProblem, panesForUpload, VehicleWindowPicker, type PaneRow } from "./product-options";
+import { addons as addonList, defaultVehicleWindows, deposit as depositInfo, filmTiers, homeFilmTypes, homeShades, productOptionsText, serviceIdForChoice, tierLines, vehicleTypes, type HomeFilmTypeId, type HomeShadeId, type ProductOptions, type VehicleWindowId, type XpelLineId } from "@/lib/services/catalog.mjs";
+import { ColourPicker, DIAGRAM_ADDONS, newPane, PaneList, paneProblem, panesForUpload, ShadePicker, VehicleWindowPicker, xpelSourceNote, type PaneRow } from "./product-options";
 import { Checkbox } from "./ui/checkbox";
 import { PlaceholderText } from "./placeholder-text";
 import { contact, locations, quoteForm, services } from "./data";
@@ -52,7 +52,13 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
   const [details, setDetails] = useState<Record<ContactField, string>>({ firstName: "", lastName: "", phone: "", email: "", message: "" });
   const [vehicle, setVehicle] = useState<VehicleValues>({ ...emptyVehicle, filmTier: initialTier });
   const [addons, setAddons] = useState<string[]>([]);
-  const [windows, setWindows] = useState<string[]>(defaultVehicleWindows);
+  const [windows, setWindows] = useState<string[]>([]);
+  // Film colour (XPEL line) and shades for the front and the rest of the windows. null = help me choose.
+  const [line, setLine] = useState<XpelLineId | "">(initialTier ? tierLines[initialTier]?.[0] ?? "" : "");
+  const [frontShade, setFrontShade] = useState<number | null>(null);
+  const [rearShade, setRearShade] = useState<number | null>(null);
+  const [filmType, setFilmType] = useState<HomeFilmTypeId | "">("");
+  const [homeShade, setHomeShade] = useState<HomeShadeId | "">("");
   const [panes, setPanes] = useState<PaneRow[]>(() => [newPane()]);
   const [measureLater, setMeasureLater] = useState(false);
   const [deposit, setDeposit] = useState("");
@@ -70,8 +76,19 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
   const automotive = chosen?.id === "automotive";
   const askVehicle = automotive || (!chosen && vehicleTypes.includes(property));
   const chosenShop = locations.find((item) => item.name === location);
-  // Sent as product_options. Null when the customer asks us to measure.
-  const options: ProductOptions | null = askVehicle ? { kind: "vehicle", windows: windows as VehicleWindowId[] } : measureLater ? null : { kind: "panes", panes: panesForUpload(panes) };
+  // Sent as product_options. A film colour and shades only go with an automotive film package.
+  const hasLine = automotive && Boolean(vehicle.filmTier) && Boolean(line);
+  const options: ProductOptions = askVehicle
+    ? { kind: "vehicle", windows: windows as VehicleWindowId[], line: hasLine ? (line as XpelLineId) : null, front: hasLine ? frontShade : null, rear: hasLine ? rearShade : null }
+    : { kind: "panes", panes: measureLater ? [] : panesForUpload(panes), filmType: filmType || null, shade: homeShade || null };
+  const hasFront = windows.includes("front-sides");
+  const hasRear = windows.some((id) => id !== "front-sides");
+  function chooseTier(tier: string) {
+    setVehicle((prev) => ({ ...prev, filmTier: tier }));
+    setLine(tierLines[tier]?.[0] ?? "");
+    setFrontShade(null);
+    setRearShade(null);
+  }
 
   function go(next: number, problem?: string) {
     setErrors(problem ? { step: problem } : {});
@@ -83,9 +100,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
     if (step === SERVICE) {
       if (!service) return "Please choose a service.";
       if (!property) return "Please choose what we're tinting.";
-      return askVehicle && Object.keys(vehicleErrors(vehicle, automotive)).length ? "Please check the vehicle details." : "";
-    }
-    if (step === OPTIONS) {
+      if (askVehicle && Object.keys(vehicleErrors(vehicle, automotive)).length) return "Please check the vehicle details.";
       if (askVehicle) return windows.length || addons.some((id) => DIAGRAM_ADDONS.some((addon) => addon.id === id)) ? "" : "Please choose at least one window.";
       return measureLater ? "" : paneProblem(panes);
     }
@@ -187,7 +202,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
         <p className="mx-auto mt-3 max-w-md text-[var(--a1z-muted)]">{quoteForm.success}</p>
         {confirmed.photosFailed && <p role="alert" className="mx-auto mt-3 max-w-md text-sm font-semibold text-[var(--a1z-accent)]">Your request was saved, but your photos didn&apos;t upload. You can text them to {contact.phoneDisplay}.</p>}
         <dl className="mx-auto mt-5 grid max-w-sm gap-1 text-sm">
-          <Summary rows={[["Service", service], ...(automotive ? [["Film package", tierName(vehicle.filmTier)] as [string, string]] : []), ...(options ? [["Windows", productOptionsText(options)] as [string, string]] : []), ...(automotive && addons.length ? [["Add-ons", addonNames(addons)] as [string, string]] : []), ["Location", location], ["Requested", `${formatWhen(confirmed.start_time)} (Arizona time)`], ...(deposit === "yes" ? [["Deposit", "We'll contact you to collect it"] as [string, string]] : []), ["Reference", confirmed.id.slice(0, 8).toUpperCase()]]} />
+          <Summary rows={[["Service", service], ...(automotive ? [["Film package", tierName(vehicle.filmTier)] as [string, string]] : []), ["Windows and film", productOptionsText(options)], ...(automotive && addons.length ? [["Add-ons", addonNames(addons)] as [string, string]] : []), ["Location", location], ["Requested", `${formatWhen(confirmed.start_time)} (Arizona time)`], ...(deposit === "yes" ? [["Deposit", "We'll contact you to collect it"] as [string, string]] : []), ["Reference", confirmed.id.slice(0, 8).toUpperCase()]]} />
         </dl>
       </div>
     );
@@ -226,7 +241,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
             {service && (
               <fieldset className="mt-6">
                 <legend className="mb-2 text-sm font-semibold">What are we tinting? *</legend>
-                <RadioGroup name="propertyType" value={property} onValueChange={setProperty} className="grid-cols-2 sm:grid-cols-3">
+                <RadioGroup name="propertyType" value={property} onValueChange={(value) => { setProperty(value); setWindows(defaultVehicleWindows(value)); setAddons((prev) => prev.filter((id) => !DIAGRAM_ADDONS.some((addon) => addon.id === id))); }} className="grid-cols-2 sm:grid-cols-3">
                   {propertyOptions.map((name, index) => <RadioCard key={name} id={`book-property-${index}`} value={name} title={name} />)}
                 </RadioGroup>
               </fieldset>
@@ -244,21 +259,16 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
                 />
               </fieldset>
             )}
-          </>
-        )}
-
-        {step === OPTIONS && (
-          <>
-            {askVehicle ? (
-              <section aria-labelledby="book-windows-title">
+            {property && (askVehicle ? (
+              <section aria-labelledby="book-windows-title" className="mt-8 border-t border-[var(--a1z-line)] pt-6">
                 <h3 id="book-windows-title" className="mb-1 font-bold">Which windows?</h3>
                 <p className="mb-4 text-sm text-[var(--a1z-muted)]">
-                  {[vehicle.vehicleYear, vehicle.vehicleMake, vehicle.vehicleModel].filter(Boolean).join(" ") || property}. Untick any window you don&apos;t want tinted.
+                  {[vehicle.vehicleYear, vehicle.vehicleMake, vehicle.vehicleModel].filter(Boolean).join(" ") || `Your ${property === "SUV" ? "SUV" : property.toLowerCase()}`}. Untick any window you don&apos;t want tinted.
                 </p>
                 <VehicleWindowPicker vehicleType={property} windows={windows} onWindows={(ids) => { setWindows(ids); setErrors({}); }} addons={addons} onAddons={(ids) => { setAddons(ids); setErrors({}); }} showAddons={automotive} />
               </section>
             ) : (
-              <section aria-labelledby="book-panes-title">
+              <section aria-labelledby="book-panes-title" className="mt-8 border-t border-[var(--a1z-line)] pt-6">
                 <h3 id="book-panes-title" className="mb-1 font-bold">Your windows</h3>
                 <p className="mb-4 text-sm text-[var(--a1z-muted)]">Add each window size. Use &quot;How many&quot; for windows that are the same size.</p>
                 <label htmlFor="book-measure-later" className="mb-4 flex cursor-pointer items-start gap-3 rounded-xl border border-[var(--a1z-line)] bg-[var(--a1z-surface-2)] p-4 has-[[data-state=checked]]:border-[var(--a1z-accent)]">
@@ -270,17 +280,57 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
                 </label>
                 {!measureLater && <PaneList rows={panes} onChange={(rows) => { setPanes(rows); if (errors.step && !paneProblem(rows)) setErrors({}); }} invalid={Boolean(errors.step)} />}
               </section>
-            )}
+            ))}
+          </>
+        )}
+
+        {step === OPTIONS && (
+          <>
             {automotive && (
               <fieldset className="mt-8">
                 <legend className="mb-2 text-sm font-semibold">Film package</legend>
-                <RadioGroup name="filmTier" value={vehicle.filmTier || HELP_TIER} onValueChange={(value) => setVehicle((prev) => ({ ...prev, filmTier: value === HELP_TIER ? "" : value }))} className="sm:grid-cols-2">
+                <RadioGroup name="filmTier" value={vehicle.filmTier || HELP_TIER} onValueChange={(value) => chooseTier(value === HELP_TIER ? "" : value)} className="sm:grid-cols-2">
                   {filmTiers.map((tier) => (
-                    <RadioCard key={tier.id} id={`book-tier-${tier.id}`} value={tier.id} title={`${tier.name}${tier.popular ? " · Most popular" : ""}`} note={`${tier.level}. ${tier.description}`} />
+                    <RadioCard key={tier.id} id={`book-tier-${tier.id}`} value={tier.id} title={`${tier.name}${tier.popular ? " · Most popular" : ""}`} note={`${tier.level}. ${tier.xpel}. ${tier.description}`} />
                   ))}
                   <RadioCard id="book-tier-help" value={HELP_TIER} title="Not sure. Help me choose" note="We'll talk through the options with you." />
                 </RadioGroup>
               </fieldset>
+            )}
+            {hasLine && (
+              <div className="mt-6 space-y-6 rounded-xl border border-[var(--a1z-line)] p-5">
+                {(tierLines[vehicle.filmTier]?.length ?? 0) > 1 && (
+                  <fieldset>
+                    <legend className="mb-2 text-sm font-semibold">Colour</legend>
+                    <ColourPicker lines={tierLines[vehicle.filmTier]} value={line} onChange={(next) => { setLine(next); setFrontShade(null); setRearShade(null); }} />
+                  </fieldset>
+                )}
+                {hasFront && <ShadePicker id="book-shade-front" label="Shade for the front door windows" line={line as XpelLineId} value={frontShade} onChange={setFrontShade} front />}
+                {hasRear && <ShadePicker id="book-shade-rear" label="Shade for the rear windows and back glass" line={line as XpelLineId} value={rearShade} onChange={setRearShade} />}
+                <p className="text-xs text-[var(--a1z-muted)]">{xpelSourceNote} XPEL&apos;s vehicle films come in black or, for nano ceramic, light blue. For reflective or frosted looks, see our home and business films.</p>
+              </div>
+            )}
+            {askVehicle && !automotive && (
+              <p className="rounded-xl border border-[var(--a1z-line)] p-4 text-sm text-[var(--a1z-muted)]">We&apos;ll go over film packages, colours and shades with you.</p>
+            )}
+            {!askVehicle && (
+              <>
+                <fieldset>
+                  <legend className="mb-2 text-sm font-semibold">Film type <span className="font-normal text-[var(--a1z-muted)]">(optional)</span></legend>
+                  <RadioGroup name="filmType" value={filmType || "help"} onValueChange={(value) => setFilmType(value === "help" ? "" : (value as HomeFilmTypeId))} className="sm:grid-cols-2">
+                    {homeFilmTypes.map((type) => <RadioCard key={type.id} id={`book-film-${type.id}`} value={type.id} title={type.name} note={type.note} />)}
+                    <RadioCard id="book-film-help" value="help" title="Not sure. Help me choose" note="We'll suggest films for your windows." />
+                  </RadioGroup>
+                </fieldset>
+                <fieldset className="mt-6">
+                  <legend className="mb-2 text-sm font-semibold">How dark? <span className="font-normal text-[var(--a1z-muted)]">(optional)</span></legend>
+                  <RadioGroup name="homeShade" value={homeShade || "help"} onValueChange={(value) => setHomeShade(value === "help" ? "" : (value as HomeShadeId))} className="grid-cols-2 sm:grid-cols-4">
+                    {homeShades.map((shade) => <RadioCard key={shade.id} id={`book-home-shade-${shade.id}`} value={shade.id} title={shade.name} />)}
+                    <RadioCard id="book-home-shade-help" value="help" title="Not sure" />
+                  </RadioGroup>
+                </fieldset>
+                <p className="mt-3 text-xs text-[var(--a1z-muted)]">We install XPEL Home &amp; Office window film. We&apos;ll match a film to your windows and confirm it before your appointment.</p>
+              </>
             )}
             {automotive && (
               <fieldset className="mt-6">
@@ -364,7 +414,7 @@ export function BookingForm({ initialService = "", initialLocation = "", initial
                   ["Service", `${service} (${property})`],
                   ...(askVehicle && vehicle.vehicleMake ? [["Vehicle", [vehicle.vehicleYear, vehicle.vehicleMake, vehicle.vehicleModel].filter(Boolean).join(" ")] as [string, string]] : []),
                   ...(automotive ? [["Film package", tierName(vehicle.filmTier)] as [string, string]] : []),
-                  ...(options ? [["Windows", productOptionsText(options)] as [string, string]] : []),
+                  ["Windows and film", productOptionsText(options)],
                   ...(automotive && addons.length ? [["Add-ons", addonNames(addons)] as [string, string]] : []),
                   ...(photos.length ? [["Photos", `${photos.length} added`] as [string, string]] : []),
                   ["Location", location],

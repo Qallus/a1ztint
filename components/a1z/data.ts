@@ -67,17 +67,21 @@ export const announcement = {
 };
 
 export const hero = {
-  eyebrow: "East Valley window tint",
-  headline: "Built for Arizona Heat.",
-  subhead:
-    "Certified XPEL window film for cars, homes and storefronts. Cooler cabins, less glare and up to 99% UV protection, installed by a local shop in Mesa and Queen Creek.",
+  // Page heading for search engines and screen readers. The slides below carry the visible headlines.
+  title: "A1Z Tint: XPEL window film in Mesa and Queen Creek",
   badge: "XPEL Certified Dealer",
-  // Stock photo (Unsplash License, free for commercial use). Replace with a photo of an A1Z Tint install when available.
-  image: {
-    src: "/a1z/hero-vehicle.jpg",
-    alt: "Black SUV with glowing headlights, front view, on a dark studio floor",
-    credit: { name: "Rob Wingate", href: "https://unsplash.com/photos/RSiiCx2RYK8" },
-  },
+  /**
+   * Video slides. Videos and copy are XPEL marketing material (xpel.com). A1Z sells XPEL as a dealer:
+   * CONFIRM A1Z may use them, and that A1Z offers paint protection film and marine film before going live.
+   * Each video is about 8 to 9 seconds; the slide moves on when it ends. All four are H.264 MP4, which every browser plays,
+   * converted from the originals in docs/xpel/videos (no sound, at most 1920 px wide).
+   */
+  slides: [
+    { id: "ppf", eyebrow: "Paint protection film", headline: "Armor for Your Auto", subhead: "Keep your ride looking slick and scratch-free.", sources: [{ src: "/a1z/hero/ppf.mp4", type: "video/mp4" }], poster: "/a1z/hero/ppf-poster.jpg", cta: { label: "Ask about PPF", href: "/contact?topic=quote#message" } },
+    { id: "tint", eyebrow: "Window tint", headline: "Cooler, Outside and In", subhead: "Block the glare and cruise in style.", sources: [{ src: "/a1z/hero/window-tint.mp4", type: "video/mp4" }], poster: "/a1z/hero/window-tint-poster.jpg", cta: { label: "Explore window tint", href: "/services/automotive" } },
+    { id: "live-fully", eyebrow: "Built for real life.", headline: "Live Fully", subhead: "Nice things are meant to be part of real life, not saved for special occasions.", sources: [{ src: "/a1z/hero/live-fully.mp4", type: "video/mp4" }], poster: "/a1z/hero/live-fully-poster.jpg", cta: { label: "Learn more", href: "/about" } },
+    { id: "marine", eyebrow: "Marine, boats & watercraft", headline: "Smooth Sailing", subhead: "Shield your boat, stay calm, and sail on.", sources: [{ src: "/a1z/hero/marine.mp4", type: "video/mp4" }], poster: "/a1z/hero/marine-poster.jpg", cta: { label: "Ask about marine film", href: "/contact?topic=quote#message" } },
+  ],
 };
 
 // Stock photos (Unsplash License). Replace with photos of real A1Z Tint installs when available.
@@ -100,7 +104,42 @@ const serviceImages: Record<ServiceId, { src: string; alt: string; credit: { nam
     credit: { name: "ETA+", href: "https://unsplash.com/photos/D5l_ka0rbEo" },
   },
 };
-export const services = catalog.map((service) => ({ ...service, href: servicePath(service), image: serviceImages[service.id] }));
+// Homepage service card photos, from XPEL marketing material (confirm A1Z may use them). Service pages keep the larger
+// photos above: the residential card photo is only 375 px wide, too small for a half-page image.
+const cardImages: Partial<Record<ServiceId, { src: string; alt: string }>> = {
+  automotive: { src: "/a1z/service-auto-xpel.jpg", alt: "Yellow sports sedan parked on a hillside road, its driver stepping out" },
+  residential: { src: "/a1z/service-residential-xpel.jpg", alt: "Parent and child on a sofa beside floor-to-ceiling windows" },
+};
+export const services = catalog.map((service) => ({ ...service, href: servicePath(service), image: serviceImages[service.id], cardImage: cardImages[service.id] }));
+
+// Homepage service cards: the three services plus a marine card. Marine has no service page or booking option yet,
+// so it links to the quote form. CONFIRM A1Z offers marine film and may use the XPEL photo before going live.
+export const homeCards = [
+  ...services.map((service) => ({
+    id: service.id as string,
+    name: service.name,
+    summary: service.summary,
+    body: service.body,
+    benefits: service.benefits,
+    href: service.href,
+    linkLabel: "Learn more",
+    image: service.cardImage ?? { src: service.image.src, alt: service.image.alt },
+    tone: service.cardImage ? undefined : service.image.tone,
+    credit: service.cardImage ? undefined : service.image.credit,
+  })),
+  {
+    id: "marine",
+    name: "Marine Film",
+    summary: "Boats and watercraft",
+    body: "Film for your boat, to help with sun and wear out on the water.",
+    benefits: ["Boats and watercraft", "Helps with sun and wear", "Ask what fits your boat", "Quotes by call or text"],
+    href: "/contact?topic=quote#message",
+    linkLabel: "Ask about marine film",
+    image: { src: "/a1z/hero/marine-poster.jpg", alt: "Installer applying clear film to the hull of a boat on a trailer" },
+    tone: undefined as string | undefined,
+    credit: undefined as { name: string; href: string } | undefined,
+  },
+];
 
 // Good / better / best comparison. Confirm every value with the owner.
 export const packages = {
